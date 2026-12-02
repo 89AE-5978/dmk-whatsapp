@@ -1,0 +1,3 @@
+# Scripts que rodam no Linux (VPS/CI) sempre com LF, mesmo num checkout feito no Windows.
+*.sh text eol=lf
+ferramentas/dmk-wa text eol=lf

@@ -95,3 +95,6 @@ atualizador (versão nova, volta automática da versão quebrada).
 
 O que os testes **não** cobrem: a conexão real com o WhatsApp (QR, envio, recebimento). Isso só se
 confere na máquina, com um número de teste.
+
+Laboratório local (Windows, modo simulado, roteiro de fluxos com dados fictícios e a suíte completa no
+WSL como no CI): `lab/LEIA-ME.md`.

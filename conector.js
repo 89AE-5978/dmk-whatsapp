@@ -151,7 +151,9 @@ if (require.main === module) {
   const porta = Number(process.env.DMK_WA_PORTA || 8098), simulado = process.env.DMK_WA_SIMULADO === '1';
   const arquivoChave = path.join(dataDir, 'admin.key');
   if (!fs.existsSync(arquivoChave)) { console.error(`Chave de administrador não encontrada em ${arquivoChave}. Rode instalar/instalar.sh.`); process.exit(1); }
-  if (fs.statSync(arquivoChave).mode & 0o077) { console.error(`${arquivoChave} está legível por outros usuários. Rode: chmod 600 ${arquivoChave}`); process.exit(1); }
+  // No Windows (laboratório local) não existem bits de permissão POSIX: o Node sempre informa 666 e a conferência
+  // travaria a partida. Lá quem protege o arquivo é a ACL da pasta do usuário. Na VPS (Linux) nada muda.
+  if (process.platform !== 'win32' && fs.statSync(arquivoChave).mode & 0o077) { console.error(`${arquivoChave} está legível por outros usuários. Rode: chmod 600 ${arquivoChave}`); process.exit(1); }
   const app = criarServidor({
     dataDir, simulado, chaveAdmin: fs.readFileSync(arquivoChave, 'utf8').trim(),
     fabricaMotor: simulado ? require('./lib/motor-simulado') : (o) => require('./lib/vendor/whatsapp-baileys').createBaileysManager(o),
