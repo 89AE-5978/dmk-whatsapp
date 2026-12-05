@@ -1,5 +1,12 @@
 # Histórico
 
+## 1.4.2 — 04/12/2026 — DMK Zap no autenticador e opção de desativar 2FA
+
+- Novos QR codes identificam a conta e o emissor como **DMK Zap**, sem o rótulo genérico Administrador. Cadastros já existentes não são renomeados automaticamente no aplicativo.
+- Segurança permite desativar o 2FA com confirmação da senha pessoal e código atual ou de recuperação. O login passa a exigir somente a senha pessoal; admin.key continua bloqueada como alternativa.
+- A desativação remove o segredo e os códigos de recuperação e revoga as outras sessões administrativas. É possível reativar com um novo QR, usando a senha pessoal atual.
+- Mantém compatibilidade com cadastros 2FA existentes. Não altera sessões, credenciais ou distribuição de atendimentos do WhatsApp.
+
 ## 1.4.1 — 04/12/2026 — Painel alinhado e cadastro 2FA corrigido
 
 - Retira o bloco de cadastro da grade fixa que deslocava a busca e a tabela. Configuração fica no botão Segurança do topo, em modal responsivo com três etapas.
