@@ -1,5 +1,13 @@
 # Histórico
 
+## 1.4.1 — 04/12/2026 — Painel alinhado e cadastro 2FA corrigido
+
+- Retira o bloco de cadastro da grade fixa que deslocava a busca e a tabela. Configuração fica no botão Segurança do topo, em modal responsivo com três etapas.
+- Cadastro mostra QR code local compatível com Google Authenticator, chave manual copiável, validação de senha e códigos de recuperação.
+- Código TOTP inválido mantém a sessão e o formulário abertos para nova tentativa; reabrir o cadastro dentro do prazo mantém a mesma chave.
+- Login passa a exibir senha pessoal e autenticador imediatamente após a ativação, inclusive ao sair sem recarregar a página.
+- Testes de regressão para código inválido, QR, chave estável e proteção das rotas administrativas. Sessões e integrações WhatsApp não são alteradas.
+
 ## 1.4.0 — 04/12/2026 — Social Connect MCP e autenticação em duas etapas
 
 - Painel: cadastro e login com senha pessoal e Google Authenticator, recuperação de uso único e sessões com expiração. Após ativação, admin.key deixa de autenticar rotas administrativas; credenciais dos sistemas existentes permanecem válidas.

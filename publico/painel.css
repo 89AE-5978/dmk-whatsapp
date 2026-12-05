@@ -18,10 +18,6 @@
   --linha: 2.6rem; --raio: .5rem; --raio-cartao: .7rem;
   --foco: 0 0 0 3px rgba(14, 138, 70, .24);
 }
-#segurancaCadastro { max-height: 45vh; overflow: auto; flex-shrink: 0; }
-#segurancaCadastro input { display: block; min-height: 44px; max-width: 100%; width: 30rem; margin: .4rem 0; }
-#segurancaCadastro label { display: block; margin-top: .6rem; }
-#recuperacao2fa { white-space: pre-wrap; overflow-wrap: anywhere; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 [hidden] { display: none !important; } /* sem isso, .entrada/.tela (display:grid) ignoram o hidden */
 html, body { height: 100%; overflow: hidden; }            /* a página nunca rola */
@@ -75,7 +71,7 @@ input::placeholder { color: #8aa696; }
 input[type=search]::-webkit-search-cancel-button { display: none; }
 
 /* ---------- tela fixa ---------- */
-.tela { height: 100%; display: grid; grid-template-rows: auto auto auto 1fr; gap: .875rem; padding: 0 1.25rem 1.125rem; }
+.tela { height: 100%; display: grid; grid-template-rows: auto auto auto minmax(0, 1fr); gap: .875rem; padding: 0 1.25rem 1.125rem; }
 /* Em monitor largo o conteúdo não fica esticado de borda a borda: centraliza com largura máxima. */
 .kpis, .barra, .lista { width: 100%; max-width: 96rem; margin-inline: auto; }
 .topo { position: relative; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: .75rem;
@@ -182,6 +178,19 @@ td.vazio svg { width: 4.5rem; height: 3rem; }
                 border-top: 1px solid var(--borda); background: var(--marca-nevoa); overflow-x: auto; scrollbar-width: none; }
 .modal footer::-webkit-scrollbar { display: none; }
 .campos { display: grid; gap: .875rem; }
+.seguranca-etapas { display: grid; gap: 1rem; }
+.seguranca-etapa { padding: 1rem; border: 1px solid var(--borda); border-radius: var(--raio); background: var(--marca-nevoa); min-width: 0; }
+.seguranca-etapa h3 { font-size: .875rem; margin-bottom: .5rem; color: var(--marca-escura); }
+.seguranca-qr { display: grid; grid-template-columns: 12rem minmax(0, 1fr); gap: 1rem; align-items: center; }
+.seguranca-qr img { width: 12rem; height: 12rem; max-width: 100%; background: white; border-radius: var(--raio); }
+.seguranca-segredo { font: 600 .8125rem ui-monospace, Consolas, monospace; letter-spacing: .04em; }
+.seguranca-codigo { max-width: 12rem; font: 600 1.25rem ui-monospace, Consolas, monospace; letter-spacing: .25em; }
+.seguranca-recuperacao { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .5rem; margin: 1rem 0; }
+.seguranca-recuperacao code { padding: .6rem; text-align: center; overflow-wrap: anywhere; font-size: .8125rem; }
+.seguranca-guardado { display: flex; gap: .6rem; align-items: flex-start; margin-top: 1rem; }
+.seguranca-guardado input { width: 1.25rem; height: 1.25rem; flex: none; margin: .1rem 0; }
+.seguranca-erro { margin-top: .75rem; }
+@media (max-width: 40rem) { .seguranca-qr { grid-template-columns: 1fr; } .seguranca-qr img { justify-self: center; } }
 .campo { display: grid; gap: .3rem; }
 .campo label { font-weight: 600; font-size: .8125rem; }
 .campo .dica { color: var(--fraco); font-size: .75rem; }

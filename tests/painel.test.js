@@ -41,6 +41,8 @@ test('painel: /health não exige a chave de administrador', async (t) => {
 test('painel: identidade verde, logotipo de conversa e os direitos na tela', async (t) => {
   const { app, url } = await subir(); t.after(() => app.encerrar());
   const pagina = await (await fetch(url + '/painel/')).text();
+  assert.match(pagina, /id="btSeguranca"/, 'configuração em botão próprio, fora da grade fixa');
+  assert.doesNotMatch(pagina, /id="segurancaCadastro"/, 'cadastro não pode adicionar uma quinta linha à grade do painel');
   assert.match(pagina, /id="btDireitos"/, 'botão dos direitos no topo');
   assert.match(pagina, /id="btDireitosEntrada"/, 'link dos direitos na tela de entrada');
   assert.match(pagina, /Danilo Silva dos Santos · DMK Soluções/, 'autoria na tela de entrada');

@@ -55,7 +55,11 @@ function criarServidor({ dataDir, chaveAdmin, fabricaMotor, simulado = false, lo
       const b = objeto(await corpo(req)), ip = ipDe(req);
       if (p === '/auth/login') return json(auth.login(b.password, b.code, ip));
       const dada = String(req.headers.authorization || '').replace(/^Bearer /, '');
-      if (p === '/auth/setup') return json(auth.begin(dada, ip));
+      if (p === '/auth/setup') {
+        const cadastro = auth.begin(dada, ip);
+        const qr = await require('qrcode').toDataURL(cadastro.uri, { width: 256, margin: 2, errorCorrectionLevel: 'M' });
+        return json({ ...cadastro, qr });
+      }
       if (p === '/auth/confirm') return json(auth.confirm(dada, b.password, b.code, ip));
       if (p === '/auth/logout') { auth.logout(dada); return json({ ok: true }); }
     }

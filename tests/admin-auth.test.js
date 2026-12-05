@@ -7,6 +7,7 @@ test('cadastro exige chave e confirmação; senha + TOTP; replay, sessão, recup
  const options={dataDir:dir,adminKey:'a'.repeat(64),now:()=>time};const a=create(options);
  assert.equal(a.enabled(),false);assert.throws(()=>a.begin('errada','bad'));
  const setup=a.begin(options.adminKey,'setup');assert.match(setup.uri,/otpauth:\/\/totp\/DMK/);
+ assert.equal(a.begin(options.adminKey,'setup').secret,setup.secret,'reabrir o cadastro não troca a chave já adicionada ao aplicativo');
  assert.throws(()=>a.confirm(options.adminKey,'senha-segura-123','xxxxxx','confirm'));
  const active=a.confirm(options.adminKey,'senha-segura-123',create.totp(setup.secret,20),'confirm');
  assert.equal(active.recovery.length,8);assert.ok(a.authorized(active.token));assert.equal(a.authorized(options.adminKey),false);
@@ -26,6 +27,9 @@ test('HTTP: chave deixa de dar acesso administrativo após ativar 2FA',async t=>
  const url='http://127.0.0.1:'+app.servidor.address().port;
  const call=(route,body,token=key)=>fetch(url+'/admin/v1'+route,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
  assert.equal((await call('/sessoes')).status,200);const setup=await(await call('/auth/setup',{})).json();
+ assert.match(setup.qr,/^data:image\/png;base64,/);
+ assert.equal((await call('/auth/confirm',{password:'senha-super-segura',code:'abcdef'})).status,401);
+ assert.equal((await call('/sessoes')).status,200,'código incorreto não invalida o acesso de cadastro');
  const code=create.totp(setup.secret,Math.floor(Date.now()/30000));const result=await(await call('/auth/confirm',{password:'senha-super-segura',code})).json();
  assert.ok(result.token);assert.equal((await call('/sessoes')).status,401);assert.equal((await call('/sessoes',null,result.token)).status,200);
  assert.equal((await call('/auth/setup',{})).status,401);

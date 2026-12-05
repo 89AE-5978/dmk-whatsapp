@@ -1,6 +1,8 @@
 # Login do painel com Google Authenticator
 
-A primeira entrada continua usando `dados/admin.key`, necessária para comprovar que você administra a instalação. Após entrar, clique em **Configurar autenticação em duas etapas**, adicione a chave mostrada no Google Authenticator como código baseado em tempo, escolha uma senha pessoal de pelo menos 12 caracteres e confirme o código de seis dígitos. Nenhum segredo é enviado ao Google.
+A primeira entrada continua usando `dados/admin.key`, necessária para comprovar que você administra a instalação. Após entrar, clique no **botão com ícone de chave, Segurança e Google Authenticator**, no topo, e depois em **Começar configuração**. No Google Authenticator, toque em **+ → Ler código QR** e escaneie o QR exibido. No mesmo celular, use **Inserir chave de configuração**, copie a chave manual e escolha tipo baseado em tempo. Escolha uma senha pessoal de pelo menos 12 caracteres, repita a senha e informe o código de seis dígitos do aplicativo. Clique em **Ativar Google Authenticator**. Nenhum segredo é enviado a serviços externos pelo servidor para gerar o QR.
+
+O cadastro vale por 10 minutos; fechar e reabrir dentro desse prazo preserva a chave. Se o código for recusado, o formulário continua aberto: use o código da conta DMK recém-adicionada e aguarde o próximo intervalo se necessário. Depois da ativação, ao sair do painel, o login já mostrará senha pessoal e autenticador.
 
 Guarde os oito códigos de recuperação exibidos na confirmação. Não serão mostrados novamente. Cada código substitui o TOTP uma vez, sempre junto da senha pessoal. Cadastre o autenticador somente por HTTPS ou túnel SSH confiável.
 

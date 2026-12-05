@@ -60,24 +60,13 @@
     <div class="grupo-bt">
       <button class="bt bt-icone" id="btAtualizar" title="Atualizar a lista agora"><svg><use href="#i-girar"/></svg></button>
       <button class="bt bt-icone" id="btAtualizacao" title="Atualização do conector"><svg><use href="#i-baixar"/></svg></button>
+      <button class="bt bt-icone" id="btSeguranca" title="Segurança e Google Authenticator" aria-label="Segurança e Google Authenticator"><svg><use href="#i-chave"/></svg></button>
       <button class="bt bt-icone" id="btDireitos" title="Direitos, termos e privacidade"><svg><use href="#i-escudo"/></svg></button>
       <button class="bt bt-icone" id="btSair" title="Sair do painel"><svg><use href="#i-sair"/></svg></button>
     </div>
   </header>
 
   <section class="kpis" id="kpis"></section>
-  <section id="segurancaCadastro" class="barra" hidden>
-    <div><strong>Proteja o painel com Google Authenticator</strong><p>Cadastre uma senha pessoal e o autenticador para entrar sem copiar a chave da VPS.</p>
-    <button class="bt bt-principal" id="btCadastrar2fa">Configurar autenticação em duas etapas</button>
-    <div id="cadastro2fa" hidden>
-      <p>No Google Authenticator, toque em + e em “Inserir chave de configuração”. Nome: DMK. Tipo: baseado em tempo.</p>
-      <label for="segredo2fa">Chave de configuração (não compartilhe)</label><input id="segredo2fa" readonly>
-      <label for="novaSenha2fa">Nova senha pessoal (12 a 128 caracteres)</label><input id="novaSenha2fa" type="password" autocomplete="new-password" minlength="12" maxlength="128">
-      <label for="confirmaSenha2fa">Repita a senha pessoal</label><input id="confirmaSenha2fa" type="password" autocomplete="new-password" maxlength="128">
-      <label for="confirma2fa">Código do Google Authenticator</label><input id="confirma2fa" inputmode="numeric" autocomplete="one-time-code" maxlength="6">
-      <button class="bt bt-principal" id="btConfirmar2fa">Confirmar e ativar 2FA</button>
-    </div><pre id="recuperacao2fa" hidden></pre></div>
-  </section>
 
   <section class="barra">
     <div class="busca"><svg><use href="#i-lupa"/></svg><input id="busca" type="search" placeholder="Pesquisar em tudo da lista" spellcheck="false"></div>
