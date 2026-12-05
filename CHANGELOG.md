@@ -1,5 +1,12 @@
 # Histórico
 
+## 1.4.0 — 04/12/2026 — Social Connect MCP e autenticação em duas etapas
+
+- Painel: cadastro e login com senha pessoal e Google Authenticator, recuperação de uso único e sessões com expiração. Após ativação, admin.key deixa de autenticar rotas administrativas; credenciais dos sistemas existentes permanecem válidas.
+- Serviço MCP opcional em TypeScript/SDK oficial, Streamable HTTP, verificação JWT OAuth e isolamento por empresa/usuário. OAuth público exige provedor externo configurado.
+- Ponte com o WhatsApp existente usando conexão dedicada: histórico, anexos, propostas, envio controlado, deduplicação, recusa de contexto desatualizado e transferência para humano.
+- Instalador separado, prompt do agente Claude e roteiro de implantação/rollback. O MCP exige configuração própria de HTTPS, OAuth e credencial dedicada; não é ativado automaticamente pela atualização do WhatsApp. Executor permanente por API e homologação nas contas reais ainda pendentes.
+
 ## 1.3.21 — 26/11/2026
 
 **Chat do DMK Prisma: lista e botões pelo atendimento humano, Pix e encaminhadas** — extensão mínima,

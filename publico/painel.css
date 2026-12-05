@@ -18,6 +18,10 @@
   --linha: 2.6rem; --raio: .5rem; --raio-cartao: .7rem;
   --foco: 0 0 0 3px rgba(14, 138, 70, .24);
 }
+#segurancaCadastro { max-height: 45vh; overflow: auto; flex-shrink: 0; }
+#segurancaCadastro input { display: block; min-height: 44px; max-width: 100%; width: 30rem; margin: .4rem 0; }
+#segurancaCadastro label { display: block; margin-top: .6rem; }
+#recuperacao2fa { white-space: pre-wrap; overflow-wrap: anywhere; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 [hidden] { display: none !important; } /* sem isso, .entrada/.tela (display:grid) ignoram o hidden */
 html, body { height: 100%; overflow: hidden; }            /* a página nunca rola */

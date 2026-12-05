@@ -1,0 +1,1 @@
+[{"tenant":"empresa-exemplo","type":"whatsapp","account":"ID_DO_NUMERO","tokenEnv":"META_WHATSAPP_TOKEN","appSecretEnv":"META_APP_SECRET","verifyTokenEnv":"META_VERIFY_TOKEN"}]

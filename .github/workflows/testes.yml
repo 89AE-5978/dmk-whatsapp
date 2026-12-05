@@ -23,3 +23,16 @@ jobs:
           node-version-file: NODE_VERSION
       - run: npm install --omit=dev --no-audit --no-fund --no-package-lock
       - run: node ferramentas/conferir-baileys.js --qr
+  social-connect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: NODE_VERSION
+          cache: npm
+          cache-dependency-path: social-connect/package-lock.json
+      - run: npm ci --no-audit --no-fund
+        working-directory: social-connect
+      - run: npm run check && npm test && npm run build
+        working-directory: social-connect
