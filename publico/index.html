@@ -42,6 +42,7 @@
     <div class="logo"><svg><use href="#i-marca"/></svg></div>
     <h1>DMK WhatsApp</h1>
     <p class="sub">Conector de mensagens · painel de administração</p>
+    <div id="loginSenha" hidden><label for="senhaPessoal">Senha pessoal</label><input id="senhaPessoal" type="password" autocomplete="current-password" maxlength="128"></div>
     <label for="chave">Chave de administrador</label>
     <input id="chave" type="password" spellcheck="false" placeholder="64 caracteres" required>
     <p class="ajuda">A chave fica na VPS — copie o comando e rode no terminal dela:</p>
@@ -65,6 +66,18 @@
   </header>
 
   <section class="kpis" id="kpis"></section>
+  <section id="segurancaCadastro" class="barra" hidden>
+    <div><strong>Proteja o painel com Google Authenticator</strong><p>Cadastre uma senha pessoal e o autenticador para entrar sem copiar a chave da VPS.</p>
+    <button class="bt bt-principal" id="btCadastrar2fa">Configurar autenticação em duas etapas</button>
+    <div id="cadastro2fa" hidden>
+      <p>No Google Authenticator, toque em + e em “Inserir chave de configuração”. Nome: DMK. Tipo: baseado em tempo.</p>
+      <label for="segredo2fa">Chave de configuração (não compartilhe)</label><input id="segredo2fa" readonly>
+      <label for="novaSenha2fa">Nova senha pessoal (12 a 128 caracteres)</label><input id="novaSenha2fa" type="password" autocomplete="new-password" minlength="12" maxlength="128">
+      <label for="confirmaSenha2fa">Repita a senha pessoal</label><input id="confirmaSenha2fa" type="password" autocomplete="new-password" maxlength="128">
+      <label for="confirma2fa">Código do Google Authenticator</label><input id="confirma2fa" inputmode="numeric" autocomplete="one-time-code" maxlength="6">
+      <button class="bt bt-principal" id="btConfirmar2fa">Confirmar e ativar 2FA</button>
+    </div><pre id="recuperacao2fa" hidden></pre></div>
+  </section>
 
   <section class="barra">
     <div class="busca"><svg><use href="#i-lupa"/></svg><input id="busca" type="search" placeholder="Pesquisar em tudo da lista" spellcheck="false"></div>

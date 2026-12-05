@@ -1,0 +1,21 @@
+[Unit]
+Description=DMK Social Connect MCP
+After=network-online.target
+
+[Service]
+Type=simple
+User=dmk-social
+Group=dmk-social
+WorkingDirectory=@ROOT@/social-connect
+EnvironmentFile=/etc/dmk-social-connect/service.env
+ExecStart=@ROOT@/node/bin/node @ROOT@/social-connect/build/server.js
+Restart=on-failure
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/dmk-social-connect
+
+[Install]
+WantedBy=multi-user.target

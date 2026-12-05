@@ -1,0 +1,1 @@
+[{"id":"atendimento-dmk","tenant":"empresa-exemplo","subjects":["SUB_DO_USUARIO_OAUTH"],"url":"http://127.0.0.1:8098/api/public/dmk-connector/v1","tokenEnv":"DMK_AI_CONNECTION_TOKEN"}]

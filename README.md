@@ -72,6 +72,9 @@ Fora da pasta: `/etc/systemd/system/dmk-wa-conector.service` e `/usr/local/bin/d
 
 ## Documentação
 
+- `social-connect/README.md` — novo serviço MCP em desenvolvimento, configuração e pendências de homologação (não publicado).
+- `docs/AUTENTICACAO-2FA.md` — cadastro e login do painel com senha pessoal e Google Authenticator.
+
 - `docs/INSTALACAO.md` — instalar, criar a primeira sessão, atualizar, desinstalar.
 - `docs/LIGAR-UM-SISTEMA.md` — como ligar a gestão, o Smart Core, o Prisma ou um sistema novo.
 - `docs/API.md` — **referência completa da API**: todos os formatos de envio (texto, mídia, áudio, voz,

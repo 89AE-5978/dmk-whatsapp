@@ -19,6 +19,7 @@ function criarServidor({ dataDir, chaveAdmin, fabricaMotor, simulado = false, lo
   const sessoes = criarSessoes({ dataDir, fabricaMotor, log });
   const atualizacao = require('./lib/atualizacao')({ dataDir, versao: VERSAO, raiz: __dirname, ...(opcoesAtualizacao || {}) });
   const chave = hash(chaveAdmin), tentativas = new Map();
+  const auth = require('./lib/admin-auth')({ dataDir, adminKey: chaveAdmin });
   // Atrás do Nginx (publicar-nginx.sh --painel) todo pedido chega de 127.0.0.1: a trava de
   // tentativas usaria um IP só e um curioso travaria o dono junto. O X-Real-IP que o Nginx
   // põe resolve — e só é aceito vindo do loopback, para ninguém forjar o próprio IP.
@@ -32,6 +33,8 @@ function criarServidor({ dataDir, chaveAdmin, fabricaMotor, simulado = false, lo
     const ip = ipDe(req), t = tentativas.get(ip);
     if (t && t.n >= 10 && t.ate > Date.now()) throw fail('Muitas tentativas com chave errada. Aguarde um minuto.', 429);
     const dada = String(req.headers.authorization || '').replace(/^Bearer /, '');
+    if (auth.authorized(dada)) return;
+    if (auth.enabled()) throw fail('Entre com senha e Google Authenticator.', 401);
     if (!crypto.timingSafeEqual(hash(dada), chave)) {
       if (tentativas.size > 1000) tentativas.clear();
       tentativas.set(ip, { n: t && t.ate > Date.now() ? t.n + 1 : 1, ate: Date.now() + 60000 });
@@ -46,6 +49,16 @@ function criarServidor({ dataDir, chaveAdmin, fabricaMotor, simulado = false, lo
   const objeto = (b) => { if (!b.length) return {}; try { const o = JSON.parse(b); if (!o || typeof o !== 'object' || Array.isArray(o)) throw 0; return o; } catch { throw fail('JSON inválido.'); } };
 
   async function admin(req, p, json) {
+    // Rotas de autenticação têm sua própria limitação e nunca aceitam chave como bypass após ativar 2FA.
+    if (p === '/auth/status' && req.method === 'GET') return json({ totp: auth.enabled() });
+    if (p.startsWith('/auth/') && req.method === 'POST') {
+      const b = objeto(await corpo(req)), ip = ipDe(req);
+      if (p === '/auth/login') return json(auth.login(b.password, b.code, ip));
+      const dada = String(req.headers.authorization || '').replace(/^Bearer /, '');
+      if (p === '/auth/setup') return json(auth.begin(dada, ip));
+      if (p === '/auth/confirm') return json(auth.confirm(dada, b.password, b.code, ip));
+      if (p === '/auth/logout') { auth.logout(dada); return json({ ok: true }); }
+    }
     exigirAdmin(req);
     const b = req.method === 'POST' ? objeto(await corpo(req)) : {}, m = /^\/sessoes\/(\d+)(?:\/([a-z-]+)(?:\/([a-f0-9-]{36})\/([a-z-]+))?)?$/.exec(p);
     if (p === '/atualizacao' && req.method === 'GET') return json(await atualizacao.estado());

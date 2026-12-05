@@ -7,6 +7,7 @@
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const telaEntrada = $('#entrada'), tela = $('#tela'), fundo = $('#fundo');
   let chave = '';
+  let usa2fa = false;
   let sessoes = [];
   let filtroTexto = '';
   let filtroEstados = new Set(); // vazio = todos
@@ -21,7 +22,7 @@
     let r;
     try { r = await fetch('/admin/v1' + caminho, { method: metodo, headers: { Authorization: 'Bearer ' + chave, ...(corpo ? { 'Content-Type': 'application/json' } : {}) }, body: corpo ? JSON.stringify(corpo) : undefined }); }
     catch { throw Error('Não consegui falar com o conector. Confira se o serviço está ativo.'); }
-    if (r.status === 401) { entrar(''); throw Error('Chave de administrador inválida.'); }
+    if (r.status === 401) { entrar(''); throw Error('Acesso inválido ou expirado. Entre novamente.'); }
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw Error(j.error || `Erro ${r.status}`);
     return j;
@@ -34,19 +35,42 @@
   // ---------- entrada ----------
   function entrar(valor) {
     chave = valor;
-    if (valor) { sessionStorage.setItem('dmk-wa-chave', valor); telaEntrada.hidden = true; tela.hidden = false; iniciar(); }
-    else { sessionStorage.removeItem('dmk-wa-chave'); telaEntrada.hidden = false; tela.hidden = true; clearInterval(atualizando); }
+    if (valor) { sessionStorage.setItem('dmk-wa-chave', valor); telaEntrada.hidden = true; tela.hidden = false; $('#segurancaCadastro').hidden = usa2fa; iniciar(); }
+    else { sessionStorage.removeItem('dmk-wa-chave'); $('#recuperacao2fa').textContent = ''; $('#recuperacao2fa').hidden = true; $('#segredo2fa').value = ''; $('#cadastro2fa').hidden = true; telaEntrada.hidden = false; tela.hidden = true; clearInterval(atualizando); }
   }
   $('#formEntrada').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const valor = $('#chave').value.trim();
+    if (usa2fa) {
+      try {
+        const r = await fetch('/admin/v1/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: $('#senhaPessoal').value, code: valor }) });
+        const j = await r.json(); if (!r.ok) throw Error(j.error || 'Não foi possível entrar.');
+        $('#senhaPessoal').value = ''; $('#chave').value = ''; entrar(j.token);
+      } catch (e) { avisar(e.message); }
+      return;
+    }
     chave = valor; // precisa estar valendo antes do teste, senão a chamada abaixo sempre vai sem chave (Bearer vazio) e qualquer chave digitada parece errada
     try { await api('GET', '/sessoes'); } catch (e) {
       chave = ''; if (!/inválida/.test(e.message)) return avisar(e.message); return avisar('Chave incorreta.');
     }
     entrar(valor);
   });
-  $('#btSair').addEventListener('click', () => entrar(''));
+  $('#btSair').addEventListener('click', async () => { try { await api('POST', '/auth/logout', {}); } finally { entrar(''); } });
+  $('#btCadastrar2fa').addEventListener('click', async () => {
+    try { const j = await api('POST', '/auth/setup', {}); $('#segredo2fa').value = j.secret; $('#cadastro2fa').hidden = false; }
+    catch (e) { avisar(e.message); }
+  });
+  $('#btConfirmar2fa').addEventListener('click', async () => {
+    try {
+      const p = $('#novaSenha2fa').value;
+      if (p !== $('#confirmaSenha2fa').value) return avisar('As senhas não coincidem.');
+      const j = await api('POST', '/auth/confirm', { password: p, code: $('#confirma2fa').value.trim() });
+      usa2fa = true; chave = j.token; sessionStorage.setItem('dmk-wa-chave', chave);
+      $('#segredo2fa').value = ''; $('#novaSenha2fa').value = ''; $('#confirmaSenha2fa').value = ''; $('#confirma2fa').value = ''; $('#cadastro2fa').hidden = true; $('#btCadastrar2fa').hidden = true;
+      $('#recuperacao2fa').hidden = false; $('#recuperacao2fa').textContent = '2FA ativado. Guarde estes códigos em local seguro. Cada um substitui o código do autenticador uma única vez, junto da senha pessoal. Eles não serão exibidos novamente:\n\n' + j.recovery.join('\n');
+      avisar('Google Authenticator ativado. Guarde os códigos de recuperação.');
+    } catch (e) { avisar(e.message); }
+  });
 
   // Copiar com retorno visual (o ícone vira um check por um instante). Sem avisos nativos; se o
   // navegador negar a área de transferência, o texto fica selecionado para copiar com Ctrl+C.
@@ -552,5 +576,15 @@
   }
 
   // ---------- início ----------
-  const guardada = sessionStorage.getItem('dmk-wa-chave'); if (guardada) { $('#chave').value = guardada; entrar(guardada); }
+  fetch('/admin/v1/auth/status').then(r => { if (!r.ok) throw Error('Não foi possível consultar o login.'); return r.json(); }).then(j => {
+    usa2fa = j.totp;
+    if (usa2fa) {
+      $('#loginSenha').hidden = false; $('#senhaPessoal').required = true;
+      $('label[for="chave"]').textContent = 'Código do Google Authenticator ou recuperação';
+      $('#chave').placeholder = 'Código de 6 dígitos ou recuperação'; $('#chave').autocomplete = 'one-time-code';
+      $('#cmdChave').closest('.codigo').hidden = true;
+      $('.ajuda', telaEntrada).textContent = 'Entre com sua senha pessoal e o código temporário do aplicativo.';
+    }
+    const guardada = sessionStorage.getItem('dmk-wa-chave'); if (guardada) entrar(guardada);
+  }).catch(e => avisar(e.message));
 })();

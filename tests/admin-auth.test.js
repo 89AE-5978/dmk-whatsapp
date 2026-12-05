@@ -1,0 +1,34 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const create=require('../lib/admin-auth');
+test('TOTP SHA1 segue vetor RFC 6238 de seis dígitos',()=>{assert.equal(create.totp('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',1),'287082');});
+test('cadastro exige chave e confirmação; senha + TOTP; replay, sessão, recuperação e reinício',t=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'dmk-2fa-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));let time=600000;
+ const options={dataDir:dir,adminKey:'a'.repeat(64),now:()=>time};const a=create(options);
+ assert.equal(a.enabled(),false);assert.throws(()=>a.begin('errada','bad'));
+ const setup=a.begin(options.adminKey,'setup');assert.match(setup.uri,/otpauth:\/\/totp\/DMK/);
+ assert.throws(()=>a.confirm(options.adminKey,'senha-segura-123','xxxxxx','confirm'));
+ const active=a.confirm(options.adminKey,'senha-segura-123',create.totp(setup.secret,20),'confirm');
+ assert.equal(active.recovery.length,8);assert.ok(a.authorized(active.token));assert.equal(a.authorized(options.adminKey),false);
+ assert.throws(()=>a.begin(options.adminKey,'again'));assert.throws(()=>a.login('senha-segura-123',create.totp(setup.secret,20),'replay'));
+ time+=30000;assert.throws(()=>a.login('errada',create.totp(setup.secret,21),'wrong'));
+ const login=a.login('senha-segura-123',create.totp(setup.secret,21),'good');assert.ok(a.authorized(login.token));a.logout(login.token);assert.equal(a.authorized(login.token),false);
+ assert.ok(a.login('senha-segura-123',active.recovery[0],'recover').token);assert.throws(()=>a.login('senha-segura-123',active.recovery[0],'recover'));
+ const persisted=fs.readFileSync(path.join(dir,'admin-auth.json'),'utf8');assert.ok(!persisted.includes(setup.secret));assert.ok(!persisted.includes('senha-segura-123'));assert.ok(!persisted.includes(active.recovery[0]));
+ const b=create(options);assert.equal(b.enabled(),true);assert.equal(b.authorized(active.token),false);assert.throws(()=>b.login('senha-segura-123',create.totp(setup.secret,21),'restart'));
+ time+=3600001;assert.equal(a.authorized(active.token),false);
+});
+test('limita tentativas de login',t=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'dmk-2fa-limit-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const a=create({dataDir:dir,adminKey:'b'.repeat(64)});for(let n=0;n<5;n++)assert.throws(()=>a.login('errada','000000','ip'));assert.throws(()=>a.login('errada','000000','ip'),e=>e.status===429);});
+test('HTTP: chave deixa de dar acesso administrativo após ativar 2FA',async t=>{
+ const {criarServidor}=require('../conector');const dir=fs.mkdtempSync(path.join(os.tmpdir(),'dmk-2fa-http-')),key='c'.repeat(64);
+ const app=criarServidor({dataDir:dir,chaveAdmin:key,fabricaMotor:require('../lib/motor-simulado'),simulado:true,log:{error(){}}});
+ t.after(async()=>{await app.encerrar();fs.rmSync(dir,{recursive:true,force:true});});await new Promise(ok=>app.servidor.listen(0,'127.0.0.1',ok));
+ const url='http://127.0.0.1:'+app.servidor.address().port;
+ const call=(route,body,token=key)=>fetch(url+'/admin/v1'+route,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+ assert.equal((await call('/sessoes')).status,200);const setup=await(await call('/auth/setup',{})).json();
+ const code=create.totp(setup.secret,Math.floor(Date.now()/30000));const result=await(await call('/auth/confirm',{password:'senha-super-segura',code})).json();
+ assert.ok(result.token);assert.equal((await call('/sessoes')).status,401);assert.equal((await call('/sessoes',null,result.token)).status,200);
+ assert.equal((await call('/auth/setup',{})).status,401);
+ const login=await(await call('/auth/login',{password:'senha-super-segura',code:result.recovery[0]},'')).json();assert.ok(login.token);
+ assert.equal((await call('/sessoes',null,login.token)).status,200);await call('/auth/logout',{},login.token);assert.equal((await call('/sessoes',null,login.token)).status,401);
+});
