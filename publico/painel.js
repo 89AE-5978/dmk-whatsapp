@@ -22,7 +22,8 @@
     let r;
     try { r = await fetch('/admin/v1' + caminho, { method: metodo, headers: { Authorization: 'Bearer ' + chave, ...(corpo ? { 'Content-Type': 'application/json' } : {}) }, body: corpo ? JSON.stringify(corpo) : undefined }); }
     catch { throw Error('Não consegui falar com o conector. Confira se o serviço está ativo.'); }
-    if (r.status === 401) { entrar(''); throw Error('Acesso inválido ou expirado. Entre novamente.'); }
+    // Um TOTP incorreto não invalida a chave usada para configurar o autenticador.
+    if (r.status === 401 && !caminho.startsWith('/auth/')) { entrar(''); throw Error('Acesso inválido ou expirado. Entre novamente.'); }
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw Error(j.error || `Erro ${r.status}`);
     return j;
@@ -35,8 +36,16 @@
   // ---------- entrada ----------
   function entrar(valor) {
     chave = valor;
-    if (valor) { sessionStorage.setItem('dmk-wa-chave', valor); telaEntrada.hidden = true; tela.hidden = false; $('#segurancaCadastro').hidden = usa2fa; iniciar(); }
-    else { sessionStorage.removeItem('dmk-wa-chave'); $('#recuperacao2fa').textContent = ''; $('#recuperacao2fa').hidden = true; $('#segredo2fa').value = ''; $('#cadastro2fa').hidden = true; telaEntrada.hidden = false; tela.hidden = true; clearInterval(atualizando); }
+    if (valor) { sessionStorage.setItem('dmk-wa-chave', valor); telaEntrada.hidden = true; tela.hidden = false; iniciar(); }
+    else { sessionStorage.removeItem('dmk-wa-chave'); $$('.modal').forEach(m => m.remove()); fundo.hidden = true; telaEntrada.hidden = false; tela.hidden = true; clearInterval(atualizando); }
+  }
+  function atualizarLogin2fa() {
+    $('#loginSenha').hidden = !usa2fa; $('#senhaPessoal').required = usa2fa;
+    $('label[for="chave"]').textContent = usa2fa ? 'Código do Google Authenticator ou recuperação' : 'Chave de administrador';
+    $('#chave').placeholder = usa2fa ? 'Código de 6 dígitos ou recuperação' : '64 caracteres';
+    $('#chave').autocomplete = usa2fa ? 'one-time-code' : 'off';
+    $('#cmdChave').closest('.codigo').hidden = usa2fa;
+    $('.ajuda', telaEntrada).textContent = usa2fa ? 'Entre com sua senha pessoal e o código temporário do aplicativo.' : 'A chave fica na VPS — copie o comando e rode no terminal dela:';
   }
   $('#formEntrada').addEventListener('submit', async (ev) => {
     ev.preventDefault();
@@ -56,21 +65,67 @@
     entrar(valor);
   });
   $('#btSair').addEventListener('click', async () => { try { await api('POST', '/auth/logout', {}); } finally { entrar(''); } });
-  $('#btCadastrar2fa').addEventListener('click', async () => {
-    try { const j = await api('POST', '/auth/setup', {}); $('#segredo2fa').value = j.secret; $('#cadastro2fa').hidden = false; }
-    catch (e) { avisar(e.message); }
-  });
-  $('#btConfirmar2fa').addEventListener('click', async () => {
+  $('#btSeguranca').addEventListener('click', abrirSeguranca);
+  async function abrirSeguranca() {
+    const m = abrirModal({ titulo: 'Segurança da conta', icone: 'chave', corpo: '<p class="nota" role="status">Verificando a proteção do painel…</p>' });
+    m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-label', 'Segurança da conta');
+    const corpo = $('.corpo-modal', m);
+    const erro = mensagem => { const alvo = $('[data-erro-2fa]', m); if (alvo) { alvo.textContent = mensagem; alvo.hidden = false; alvo.focus(); } else avisar(mensagem); };
     try {
-      const p = $('#novaSenha2fa').value;
-      if (p !== $('#confirmaSenha2fa').value) return avisar('As senhas não coincidem.');
-      const j = await api('POST', '/auth/confirm', { password: p, code: $('#confirma2fa').value.trim() });
-      usa2fa = true; chave = j.token; sessionStorage.setItem('dmk-wa-chave', chave);
-      $('#segredo2fa').value = ''; $('#novaSenha2fa').value = ''; $('#confirmaSenha2fa').value = ''; $('#confirma2fa').value = ''; $('#cadastro2fa').hidden = true; $('#btCadastrar2fa').hidden = true;
-      $('#recuperacao2fa').hidden = false; $('#recuperacao2fa').textContent = '2FA ativado. Guarde estes códigos em local seguro. Cada um substitui o código do autenticador uma única vez, junto da senha pessoal. Eles não serão exibidos novamente:\n\n' + j.recovery.join('\n');
-      avisar('Google Authenticator ativado. Guarde os códigos de recuperação.');
-    } catch (e) { avisar(e.message); }
-  });
+      const status = await api('GET', '/auth/status'); usa2fa = status.totp; atualizarLogin2fa();
+      if (!m.isConnected) return;
+      if (usa2fa) { corpo.innerHTML = '<p class="aviso ok">Google Authenticator ativado</p><p class="nota">Seu login usa senha pessoal e código temporário. Guarde os códigos de recuperação em um local seguro. As conexões do WhatsApp continuam funcionando normalmente.</p>'; return; }
+      corpo.innerHTML = `<div class="campos"><p>Proteja o painel com sua senha pessoal e um código do Google Authenticator.</p>
+        <p class="nota">O cadastro tem três etapas: adicionar a conta ao aplicativo, escolher sua senha e confirmar o código. Sua chave atual continua válida até concluir a ativação.</p>
+        <button type="button" class="bt bt-principal" data-gerar-2fa>Começar configuração</button>
+        <p class="aviso perigo seguranca-erro" data-erro-2fa role="alert" tabindex="-1" hidden></p></div>`;
+      $('[data-gerar-2fa]', m).addEventListener('click', async ev => {
+        const bt = ev.currentTarget; bt.disabled = true;
+        try {
+          const j = await api('POST', '/auth/setup', {}); if (!m.isConnected) return;
+          corpo.innerHTML = `<form id="form2fa" class="seguranca-etapas">
+            <section class="seguranca-etapa"><h3>1. Adicione a conta no aplicativo</h3><div class="seguranca-qr">
+              <img data-qr-2fa alt="QR code para cadastrar a conta DMK no Google Authenticator">
+              <div><p>No Google Authenticator, toque em <b>+</b> e em <b>Ler código QR</b>.</p><p class="nota">Se estiver usando o mesmo celular, escolha “Inserir chave de configuração”, nome DMK e tipo baseado em tempo.</p>
+              <div class="campo campos-espaco"><label for="segredo2fa">Chave para cadastro manual</label><input id="segredo2fa" class="seguranca-segredo" readonly spellcheck="false"><button type="button" class="bt" data-copiar-segredo>Copiar chave</button></div></div>
+            </div><p class="nota">Esta configuração vale por 10 minutos. Não compartilhe o QR code nem a chave.</p></section>
+            <section class="seguranca-etapa"><h3>2. Escolha sua senha pessoal</h3><div class="campos">
+              <div class="campo"><label for="novaSenha2fa">Nova senha (12 a 128 caracteres)</label><input id="novaSenha2fa" type="password" autocomplete="new-password" required minlength="12" maxlength="128"></div>
+              <div class="campo"><label for="confirmaSenha2fa">Repita a senha</label><input id="confirmaSenha2fa" type="password" autocomplete="new-password" required maxlength="128"></div>
+            </div></section>
+            <section class="seguranca-etapa"><h3>3. Confirme o código do aplicativo</h3><div class="campo"><label for="confirma2fa">Código de 6 dígitos</label><input id="confirma2fa" class="seguranca-codigo" type="text" inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{6}" minlength="6" maxlength="6" placeholder="000000"></div>
+              <p class="nota">Use o código da conta DMK que você acabou de adicionar. Se estiver terminando o tempo, aguarde o próximo.</p></section>
+            <p class="aviso perigo seguranca-erro" data-erro-2fa role="alert" tabindex="-1" hidden></p>
+            <button type="submit" class="bt bt-principal" data-confirmar-2fa>Ativar Google Authenticator</button>
+          </form>`;
+          $('[data-qr-2fa]', m).src = j.qr; $('#segredo2fa', m).value = j.secret;
+          $('[data-copiar-segredo]', m).addEventListener('click', async () => { if (await copiar($('#segredo2fa', m).value)) avisar('Chave copiada. Cole no Google Authenticator.'); });
+          $('#form2fa', m).addEventListener('submit', async event => {
+            event.preventDefault(); const form = event.currentTarget, confirmar = $('[data-confirmar-2fa]', m);
+            if (!form.reportValidity()) return;
+            const senha = $('#novaSenha2fa', m).value;
+            if (senha !== $('#confirmaSenha2fa', m).value) { erro('As senhas não coincidem. Confira os dois campos.'); return; }
+            confirmar.disabled = true; $('[data-fechar]', m).disabled = true; $('[data-erro-2fa]', m).hidden = true;
+            try {
+              const r = await api('POST', '/auth/confirm', { password: senha, code: $('#confirma2fa', m).value.trim() });
+              usa2fa = true; chave = r.token; sessionStorage.setItem('dmk-wa-chave', chave); atualizarLogin2fa();
+              if (!m.isConnected) return;
+              corpo.innerHTML = `<p class="aviso ok">Google Authenticator ativado com sucesso.</p><p class="nota">Guarde estes códigos de recuperação agora. Cada um substitui o código do aplicativo uma única vez, junto da sua senha. Eles não serão exibidos novamente.</p>
+                <div class="seguranca-recuperacao">${r.recovery.map(c => `<code>${esc(c)}</code>`).join('')}</div>
+                <button class="bt" type="button" data-copiar-recuperacao>Copiar códigos de recuperação</button>
+                <label class="seguranca-guardado"><input type="checkbox" data-guardado><span>Guardei os códigos em um local seguro.</span></label>
+                <button class="bt bt-principal grupo-rodape" type="button" data-concluir-2fa disabled>Concluir</button>`;
+              $('[data-copiar-recuperacao]', m).addEventListener('click', async () => { if (await copiar(r.recovery.join('\n'))) avisar('Códigos copiados. Guarde em local seguro.'); });
+              $('[data-guardado]', m).addEventListener('change', e => { $('[data-concluir-2fa]', m).disabled = !e.currentTarget.checked; $('[data-fechar]', m).disabled = !e.currentTarget.checked; });
+              $('[data-concluir-2fa]', m).addEventListener('click', () => { $('[data-fechar]', m).click(); $('#btSeguranca').focus(); });
+            } catch (e) { erro(e.message + ' Confira o código da conta DMK e tente novamente.'); }
+            finally { confirmar.disabled = false; if ($('[data-confirmar-2fa]', m)) $('[data-fechar]', m).disabled = false; }
+          });
+          $('#novaSenha2fa', m).focus();
+        } catch (e) { erro(e.message); bt.disabled = false; }
+      });
+    } catch (e) { if (m.isConnected) corpo.innerHTML = `<p class="aviso perigo" role="alert">${esc(e.message)}</p>`; }
+  }
 
   // Copiar com retorno visual (o ícone vira um check por um instante). Sem avisos nativos; se o
   // navegador negar a área de transferência, o texto fica selecionado para copiar com Ctrl+C.
@@ -253,7 +308,7 @@
       ${abas}<div class="corpo-modal">${corpo}</div>
       ${rodape.length ? `<footer>${rodape.map((b, i) => `<button class="bt ${b.principal ? 'bt-principal' : ''} ${b.perigo ? 'bt-perigo' : ''}" data-acao="${i}">${esc(b.texto)}</button>`).join('')}</footer>` : ''}`;
     document.body.appendChild(m);
-    const fechar = () => { m.remove(); if (!$('.modal')) fundo.hidden = true; };
+    const fechar = () => { if ($('[data-fechar]', m).disabled) return; m.remove(); if (!$('.modal')) fundo.hidden = true; };
     $('[data-fechar]', m).addEventListener('click', fechar);
     fundo.onclick = () => $$('.modal').forEach((x) => { if (x === document.body.lastElementChild) fechar(); });
     rodape.forEach((b, i) => $(`[data-acao="${i}"]`, m).addEventListener('click', (ev) => b.onClick(m, ev.currentTarget)));
@@ -578,13 +633,7 @@
   // ---------- início ----------
   fetch('/admin/v1/auth/status').then(r => { if (!r.ok) throw Error('Não foi possível consultar o login.'); return r.json(); }).then(j => {
     usa2fa = j.totp;
-    if (usa2fa) {
-      $('#loginSenha').hidden = false; $('#senhaPessoal').required = true;
-      $('label[for="chave"]').textContent = 'Código do Google Authenticator ou recuperação';
-      $('#chave').placeholder = 'Código de 6 dígitos ou recuperação'; $('#chave').autocomplete = 'one-time-code';
-      $('#cmdChave').closest('.codigo').hidden = true;
-      $('.ajuda', telaEntrada).textContent = 'Entre com sua senha pessoal e o código temporário do aplicativo.';
-    }
+    atualizarLogin2fa();
     const guardada = sessionStorage.getItem('dmk-wa-chave'); if (guardada) entrar(guardada);
   }).catch(e => avisar(e.message));
 })();
