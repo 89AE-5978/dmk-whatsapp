@@ -34,7 +34,7 @@ function criarServidor({ dataDir, chaveAdmin, fabricaMotor, simulado = false, lo
     if (t && t.n >= 10 && t.ate > Date.now()) throw fail('Muitas tentativas com chave errada. Aguarde um minuto.', 429);
     const dada = String(req.headers.authorization || '').replace(/^Bearer /, '');
     if (auth.authorized(dada)) return;
-    if (auth.enabled()) throw fail('Entre com senha e Google Authenticator.', 401);
+    if (auth.configured()) throw fail(auth.enabled() ? 'Entre com senha e Google Authenticator.' : 'Entre com sua senha pessoal.', 401);
     if (!crypto.timingSafeEqual(hash(dada), chave)) {
       if (tentativas.size > 1000) tentativas.clear();
       tentativas.set(ip, { n: t && t.ate > Date.now() ? t.n + 1 : 1, ate: Date.now() + 60000 });
@@ -50,7 +50,7 @@ function criarServidor({ dataDir, chaveAdmin, fabricaMotor, simulado = false, lo
 
   async function admin(req, p, json) {
     // Rotas de autenticação têm sua própria limitação e nunca aceitam chave como bypass após ativar 2FA.
-    if (p === '/auth/status' && req.method === 'GET') return json({ totp: auth.enabled() });
+    if (p === '/auth/status' && req.method === 'GET') return json({ totp: auth.enabled(), password: auth.configured(), label: 'DMK Zap' });
     if (p.startsWith('/auth/') && req.method === 'POST') {
       const b = objeto(await corpo(req)), ip = ipDe(req);
       if (p === '/auth/login') return json(auth.login(b.password, b.code, ip));
@@ -61,6 +61,7 @@ function criarServidor({ dataDir, chaveAdmin, fabricaMotor, simulado = false, lo
         return json({ ...cadastro, qr });
       }
       if (p === '/auth/confirm') return json(auth.confirm(dada, b.password, b.code, ip));
+      if (p === '/auth/disable') return json(auth.disable(dada, b.password, b.code, ip));
       if (p === '/auth/logout') { auth.logout(dada); return json({ ok: true }); }
     }
     exigirAdmin(req);

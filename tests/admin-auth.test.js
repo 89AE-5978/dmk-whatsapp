@@ -7,6 +7,7 @@ test('cadastro exige chave e confirmação; senha + TOTP; replay, sessão, recup
  const options={dataDir:dir,adminKey:'a'.repeat(64),now:()=>time};const a=create(options);
  assert.equal(a.enabled(),false);assert.throws(()=>a.begin('errada','bad'));
  const setup=a.begin(options.adminKey,'setup');assert.match(setup.uri,/otpauth:\/\/totp\/DMK/);
+ const uri=new URL(setup.uri);assert.equal(decodeURIComponent(uri.pathname),'/DMK Zap');assert.equal(uri.searchParams.get('issuer'),'DMK Zap');assert.ok(!setup.uri.includes('Administrador'));
  assert.equal(a.begin(options.adminKey,'setup').secret,setup.secret,'reabrir o cadastro não troca a chave já adicionada ao aplicativo');
  assert.throws(()=>a.confirm(options.adminKey,'senha-segura-123','xxxxxx','confirm'));
  const active=a.confirm(options.adminKey,'senha-segura-123',create.totp(setup.secret,20),'confirm');
@@ -35,4 +36,30 @@ test('HTTP: chave deixa de dar acesso administrativo após ativar 2FA',async t=>
  assert.equal((await call('/auth/setup',{})).status,401);
  const login=await(await call('/auth/login',{password:'senha-super-segura',code:result.recovery[0]},'')).json();assert.ok(login.token);
  assert.equal((await call('/sessoes',null,login.token)).status,200);await call('/auth/logout',{},login.token);assert.equal((await call('/sessoes',null,login.token)).status,401);
+ assert.equal((await call('/auth/disable',{password:'senha-super-segura',code:result.recovery[1]},key)).status,401,'a chave da VPS não pode desativar o 2FA');
+ const disabledResponse=await call('/auth/disable',{password:'senha-super-segura',code:result.recovery[1]},result.token);
+ assert.equal(disabledResponse.status,200);const disabled=await disabledResponse.json();assert.equal(disabled.totp,false);assert.equal(disabled.password,true);
+ assert.equal((await call('/sessoes',null,result.token)).status,401,'revoga sessões antigas');
+ assert.equal((await call('/sessoes',null,disabled.token)).status,200);
+ assert.equal((await call('/sessoes')).status,401,'admin.key não volta como bypass');
+ const passwordLogin=await call('/auth/login',{password:'senha-super-segura'},'');assert.equal(passwordLogin.status,200);
+ const status=await(await call('/auth/status')).json();assert.deepEqual(status,{totp:false,password:true,label:'DMK Zap'});
+});
+test('desativar preserva senha, remove segredo, persiste após reinício e permite reativar com novo QR',t=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'dmk-2fa-toggle-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));let time=900000;
+ const options={dataDir:dir,adminKey:'d'.repeat(64),now:()=>time},a=create(options),p='senha-pessoal-segura';
+ const setup=a.begin(options.adminKey,'setup');const active=a.confirm(options.adminKey,p,create.totp(setup.secret,30),'confirm');
+ time+=30000;
+ assert.throws(()=>a.disable('invalido',p,create.totp(setup.secret,31),'no-session'));
+ assert.throws(()=>a.disable(active.token,'senha-incorreta',create.totp(setup.secret,31),'bad-password'));
+ assert.throws(()=>a.disable(active.token,p,'abcdef','bad-code'));assert.equal(a.enabled(),true);
+ const disabled=a.disable(active.token,p,create.totp(setup.secret,31),'disable');
+ assert.equal(a.enabled(),false);assert.equal(a.configured(),true);assert.equal(a.authorized(active.token),false);assert.ok(a.authorized(disabled.token));
+ const saved=JSON.parse(fs.readFileSync(path.join(dir,'admin-auth.json'),'utf8'));assert.equal(saved.secret,undefined);assert.equal(saved.recovery,undefined);assert.ok(saved.password);
+ const b=create(options);assert.equal(b.enabled(),false);assert.equal(b.configured(),true);assert.throws(()=>b.login('senha-incorreta',undefined,'bad-login'));
+ const login=b.login(p,undefined,'password-only');assert.ok(b.authorized(login.token));assert.throws(()=>b.begin(options.adminKey,'no-bypass'));
+ const next=b.begin(login.token,'reenable');assert.notEqual(next.secret,setup.secret);
+ assert.throws(()=>b.confirm(login.token,'outra-senha-valida',create.totp(next.secret,31),'bad-confirm'));
+ const reenabled=b.confirm(login.token,p,create.totp(next.secret,31),'confirm-again');assert.equal(b.enabled(),true);assert.equal(b.authorized(login.token),false);assert.ok(b.authorized(reenabled.token));
+ assert.throws(()=>b.login(p,undefined,'missing-totp'));assert.throws(()=>b.login(p,active.recovery[0],'old-recovery'));
 });

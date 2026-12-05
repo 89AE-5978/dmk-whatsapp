@@ -8,6 +8,7 @@
   const telaEntrada = $('#entrada'), tela = $('#tela'), fundo = $('#fundo');
   let chave = '';
   let usa2fa = false;
+  let usaSenha = false;
   let sessoes = [];
   let filtroTexto = '';
   let filtroEstados = new Set(); // vazio = todos
@@ -40,17 +41,19 @@
     else { sessionStorage.removeItem('dmk-wa-chave'); $$('.modal').forEach(m => m.remove()); fundo.hidden = true; telaEntrada.hidden = false; tela.hidden = true; clearInterval(atualizando); }
   }
   function atualizarLogin2fa() {
-    $('#loginSenha').hidden = !usa2fa; $('#senhaPessoal').required = usa2fa;
+    $('#loginSenha').hidden = !usaSenha; $('#senhaPessoal').required = usaSenha;
+    $('#chave').hidden = usaSenha && !usa2fa; $('#chave').required = !usaSenha || usa2fa;
+    $('label[for="chave"]').hidden = usaSenha && !usa2fa;
     $('label[for="chave"]').textContent = usa2fa ? 'Código do Google Authenticator ou recuperação' : 'Chave de administrador';
     $('#chave').placeholder = usa2fa ? 'Código de 6 dígitos ou recuperação' : '64 caracteres';
     $('#chave').autocomplete = usa2fa ? 'one-time-code' : 'off';
-    $('#cmdChave').closest('.codigo').hidden = usa2fa;
-    $('.ajuda', telaEntrada).textContent = usa2fa ? 'Entre com sua senha pessoal e o código temporário do aplicativo.' : 'A chave fica na VPS — copie o comando e rode no terminal dela:';
+    $('#cmdChave').closest('.codigo').hidden = usaSenha;
+    $('.ajuda', telaEntrada).textContent = usa2fa ? 'Entre com sua senha pessoal e o código da conta DMK Zap no aplicativo.' : usaSenha ? 'Entre com sua senha pessoal. O autenticador está desativado.' : 'A chave fica na VPS — copie o comando e rode no terminal dela:';
   }
   $('#formEntrada').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const valor = $('#chave').value.trim();
-    if (usa2fa) {
+    if (usaSenha) {
       try {
         const r = await fetch('/admin/v1/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: $('#senhaPessoal').value, code: valor }) });
         const j = await r.json(); if (!r.ok) throw Error(j.error || 'Não foi possível entrar.');
@@ -72,11 +75,32 @@
     const corpo = $('.corpo-modal', m);
     const erro = mensagem => { const alvo = $('[data-erro-2fa]', m); if (alvo) { alvo.textContent = mensagem; alvo.hidden = false; alvo.focus(); } else avisar(mensagem); };
     try {
-      const status = await api('GET', '/auth/status'); usa2fa = status.totp; atualizarLogin2fa();
+      const status = await api('GET', '/auth/status'); usa2fa = status.totp; usaSenha = !!status.password || usa2fa; atualizarLogin2fa();
       if (!m.isConnected) return;
-      if (usa2fa) { corpo.innerHTML = '<p class="aviso ok">Google Authenticator ativado</p><p class="nota">Seu login usa senha pessoal e código temporário. Guarde os códigos de recuperação em um local seguro. As conexões do WhatsApp continuam funcionando normalmente.</p>'; return; }
+      if (usa2fa) {
+        corpo.innerHTML = `<p class="aviso ok">Google Authenticator ativado</p>
+          <p class="nota">Os novos cadastros usam o nome <b>DMK Zap</b>. Uma conta já salva como Administrador não muda de nome automaticamente: renomeie no aplicativo para DMK Zap, ou desative e cadastre novamente.</p>
+          <section class="seguranca-etapa campos-espaco"><h3>Desativar o autenticador</h3>
+          <p class="aviso">Depois da desativação, o login usará somente sua senha pessoal. As outras sessões do painel serão encerradas e os códigos de recuperação atuais deixarão de valer.</p>
+          <form class="campos campos-espaco" id="formDesativar2fa">
+            <div class="campo"><label for="senhaDesativar2fa">Senha pessoal atual</label><input id="senhaDesativar2fa" type="password" autocomplete="current-password" required maxlength="128"></div>
+            <div class="campo"><label for="codigoDesativar2fa">Código do autenticador ou de recuperação</label><input id="codigoDesativar2fa" type="text" autocomplete="one-time-code" required maxlength="100"><span class="dica">Se usou o código para entrar, aguarde o próximo código do aplicativo.</span></div>
+            <label class="seguranca-guardado"><input type="checkbox" required><span>Quero desativar o 2FA e entrar somente com a senha pessoal.</span></label>
+            <p class="aviso perigo seguranca-erro" data-erro-2fa role="alert" tabindex="-1" hidden></p>
+            <button class="bt bt-perigo" type="submit">Desativar 2FA</button>
+          </form></section>`;
+        $('#formDesativar2fa',m).addEventListener('submit',async event=>{
+          event.preventDefault();const form=event.currentTarget;if(!form.reportValidity())return;
+          const bt=$('button[type=submit]',form);bt.disabled=true;$('[data-fechar]',m).disabled=true;
+          try{
+            const r=await api('POST','/auth/disable',{password:$('#senhaDesativar2fa',m).value,code:$('#codigoDesativar2fa',m).value.trim()});
+            chave=r.token;sessionStorage.setItem('dmk-wa-chave',chave);usa2fa=false;usaSenha=true;atualizarLogin2fa();
+            corpo.innerHTML='<p class="aviso ok">2FA desativado. Seu próximo login usará somente a senha pessoal.</p><p class="nota">O segredo anterior e os códigos de recuperação foram invalidados. Para ativar novamente com o nome DMK Zap, feche esta janela e abra Segurança outra vez.</p>';
+          }catch(e){erro(e.message);}finally{bt.disabled=false;$('[data-fechar]',m).disabled=false;}
+        });return;
+      }
       corpo.innerHTML = `<div class="campos"><p>Proteja o painel com sua senha pessoal e um código do Google Authenticator.</p>
-        <p class="nota">O cadastro tem três etapas: adicionar a conta ao aplicativo, escolher sua senha e confirmar o código. Sua chave atual continua válida até concluir a ativação.</p>
+        <p class="nota">O cadastro tem três etapas: adicionar a conta DMK Zap ao aplicativo, ${usaSenha ? 'confirmar sua senha pessoal atual' : 'escolher sua senha'} e confirmar o código. Seu acesso atual continua válido até concluir a ativação.</p>
         <button type="button" class="bt bt-principal" data-gerar-2fa>Começar configuração</button>
         <p class="aviso perigo seguranca-erro" data-erro-2fa role="alert" tabindex="-1" hidden></p></div>`;
       $('[data-gerar-2fa]', m).addEventListener('click', async ev => {
@@ -86,15 +110,15 @@
           corpo.innerHTML = `<form id="form2fa" class="seguranca-etapas">
             <section class="seguranca-etapa"><h3>1. Adicione a conta no aplicativo</h3><div class="seguranca-qr">
               <img data-qr-2fa alt="QR code para cadastrar a conta DMK no Google Authenticator">
-              <div><p>No Google Authenticator, toque em <b>+</b> e em <b>Ler código QR</b>.</p><p class="nota">Se estiver usando o mesmo celular, escolha “Inserir chave de configuração”, nome DMK e tipo baseado em tempo.</p>
+              <div><p>No Google Authenticator, toque em <b>+</b> e em <b>Ler código QR</b>. A conta aparecerá como <b>DMK Zap</b>.</p><p class="nota">Se estiver usando o mesmo celular, escolha “Inserir chave de configuração”, nome DMK Zap e tipo baseado em tempo.</p>
               <div class="campo campos-espaco"><label for="segredo2fa">Chave para cadastro manual</label><input id="segredo2fa" class="seguranca-segredo" readonly spellcheck="false"><button type="button" class="bt" data-copiar-segredo>Copiar chave</button></div></div>
             </div><p class="nota">Esta configuração vale por 10 minutos. Não compartilhe o QR code nem a chave.</p></section>
-            <section class="seguranca-etapa"><h3>2. Escolha sua senha pessoal</h3><div class="campos">
-              <div class="campo"><label for="novaSenha2fa">Nova senha (12 a 128 caracteres)</label><input id="novaSenha2fa" type="password" autocomplete="new-password" required minlength="12" maxlength="128"></div>
+            <section class="seguranca-etapa"><h3>2. ${usaSenha ? 'Confirme sua senha pessoal atual' : 'Escolha sua senha pessoal'}</h3><div class="campos">
+              <div class="campo"><label for="novaSenha2fa">${usaSenha ? 'Senha pessoal atual' : 'Nova senha (12 a 128 caracteres)'}</label><input id="novaSenha2fa" type="password" autocomplete="${usaSenha ? 'current-password' : 'new-password'}" required minlength="12" maxlength="128"></div>
               <div class="campo"><label for="confirmaSenha2fa">Repita a senha</label><input id="confirmaSenha2fa" type="password" autocomplete="new-password" required maxlength="128"></div>
             </div></section>
             <section class="seguranca-etapa"><h3>3. Confirme o código do aplicativo</h3><div class="campo"><label for="confirma2fa">Código de 6 dígitos</label><input id="confirma2fa" class="seguranca-codigo" type="text" inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{6}" minlength="6" maxlength="6" placeholder="000000"></div>
-              <p class="nota">Use o código da conta DMK que você acabou de adicionar. Se estiver terminando o tempo, aguarde o próximo.</p></section>
+              <p class="nota">Use o código da conta DMK Zap que você acabou de adicionar. Se estiver terminando o tempo, aguarde o próximo.</p></section>
             <p class="aviso perigo seguranca-erro" data-erro-2fa role="alert" tabindex="-1" hidden></p>
             <button type="submit" class="bt bt-principal" data-confirmar-2fa>Ativar Google Authenticator</button>
           </form>`;
@@ -108,7 +132,7 @@
             confirmar.disabled = true; $('[data-fechar]', m).disabled = true; $('[data-erro-2fa]', m).hidden = true;
             try {
               const r = await api('POST', '/auth/confirm', { password: senha, code: $('#confirma2fa', m).value.trim() });
-              usa2fa = true; chave = r.token; sessionStorage.setItem('dmk-wa-chave', chave); atualizarLogin2fa();
+              usa2fa = true; usaSenha = true; chave = r.token; sessionStorage.setItem('dmk-wa-chave', chave); atualizarLogin2fa();
               if (!m.isConnected) return;
               corpo.innerHTML = `<p class="aviso ok">Google Authenticator ativado com sucesso.</p><p class="nota">Guarde estes códigos de recuperação agora. Cada um substitui o código do aplicativo uma única vez, junto da sua senha. Eles não serão exibidos novamente.</p>
                 <div class="seguranca-recuperacao">${r.recovery.map(c => `<code>${esc(c)}</code>`).join('')}</div>
@@ -632,7 +656,7 @@
 
   // ---------- início ----------
   fetch('/admin/v1/auth/status').then(r => { if (!r.ok) throw Error('Não foi possível consultar o login.'); return r.json(); }).then(j => {
-    usa2fa = j.totp;
+    usa2fa = j.totp; usaSenha = !!j.password || usa2fa;
     atualizarLogin2fa();
     const guardada = sessionStorage.getItem('dmk-wa-chave'); if (guardada) entrar(guardada);
   }).catch(e => avisar(e.message));
