@@ -7,13 +7,14 @@
 //                                                   Usa uma pasta temporária: não lê nem altera dados/.
 // Roda no CI a cada publicação e serve para diagnóstico na VPS (sai com código 1 se algo faltar).
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
-const silencioso = { trace() {}, debug() {}, info() {}, warn() {}, error() {}, fatal() {}, child() { return this; } };
+// 1.5.0: o Baileys 7.2 lê logger.level na conexão; sem ele a conexão cai antes do QR.
+const silencioso = { level: 'silent', trace() {}, debug() {}, info() {}, warn() {}, error() {}, fatal() {}, child() { return this; } };
 
 (async () => {
   const mod = await import('@whiskeysockets/baileys');
   const pegar = (nome) => mod[nome] ?? mod.default?.[nome];
   const versao = JSON.parse(fs.readFileSync(require.resolve('@whiskeysockets/baileys/package.json'), 'utf8')).version;
-  const faltando = ['makeWASocket', 'useMultiFileAuthState', 'makeCacheableSignalKeyStore', 'downloadMediaMessage', 'Browsers', 'DisconnectReason', 'proto']
+  const faltando = ['makeWASocket', 'useMultiFileAuthState', 'makeCacheableSignalKeyStore', 'downloadMediaMessage', 'Browsers', 'DisconnectReason', 'proto', 'generateWAMessageFromContent', 'getBizNodeForMessage', 'decryptPollVote', 'jidNormalizedUser']
     .filter((n) => !(n === 'makeWASocket' ? typeof (pegar(n) || mod.default) === 'function' : pegar(n)));
   if (!pegar('proto')?.Message?.encode) faltando.push('proto.Message.encode');
   console.log(`Baileys ${versao}: ${faltando.length ? 'FALTANDO ' + faltando.join(', ') : 'todas as funções usadas pelo motor existem'}.`);

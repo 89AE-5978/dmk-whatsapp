@@ -55,25 +55,46 @@ credenciais guardadas em `dados\lab-simulado\lab-credenciais.json`). Confere, co
 3. dois sistemas ligados por código → credencial: **DMK Prisma (lab)** e **Gestão (lab)**;
 4. `/routing`, mensagem do cliente chegando como lead às duas conexões;
 5. atendimento: Prisma assume (`claim`), Gestão recebe `assigned` e leva 409 ao tentar responder;
-6. envio de texto (sem duplicar com o mesmo `request_id`) e lista interativa;
+6. envio de texto (sem duplicar com o mesmo `request_id`), lista, botões, botões de ação, Pix com e sem valor,
+   localização, contato, voz, citação, reação e edição; voto de enquete e escolha voltando do cliente;
 7. histórico (`/conversations`, `/messages`), aba Atendimentos do admin, finalizar (`release`);
 8. chatbot (`/bot`, `/bot/modelos`, estados) e o botão Testar da sessão.
 
 Para simular mais coisas na mão, as rotas só do simulado são
-`POST /admin/v1/sessoes/<id>/simular-leitura-qr` `{ "telefone" }` e
-`POST /admin/v1/sessoes/<id>/simular-mensagem` `{ "de", "nome", "texto", "id" }`.
+`POST /admin/v1/sessoes/<id>/simular-leitura-qr` `{ "telefone" }`,
+`POST /admin/v1/sessoes/<id>/simular-mensagem` `{ "de", "nome", "texto", "id" }` e
+`POST /admin/v1/sessoes/<id>/simular-resposta` `{ "de", "mensagemId", "opcoes" }` (voto, pelo texto da opção, ou
+toque em botão/lista, pelo `id`).
+
+**O simulado não prova que lista, botões ou Pix aparecem no WhatsApp.** Para isso, use o roteiro abaixo.
+
+## Conferir num celular de verdade (`lab\teste-celular.js`)
+
+Precisa de dois números de teste: um para ligar ao conector (de preferência WhatsApp Business) e outro para receber.
+
+1. `powershell -ExecutionPolicy Bypass -File lab\parar.ps1` e depois `lab\iniciar.ps1 -Real`.
+2. No painel, com a chave de `dados\lab-real\admin.key`, crie uma sessão, clique em Conectar e leia o QR.
+3. `node lab/teste-celular.js --para 55DDDNUMERO` mostra o que será enviado; com `--confirmo`, envia.
+4. Anote, no celular que recebeu e no WhatsApp Web: apareceu? O toque funcionou? O id voltou no terminal?
+   Teste em Android e iPhone, se possível, e atualize a tabela 6.11 de `docs/API.md`.
+
+O Pix do roteiro usa uma chave que não existe: serve para ver o cartão, **não pague**.
 
 ## Testes automáticos
 
 ```powershell
-npm test                                                   # no Windows: 62 de 74 passam
-wsl -d Ubuntu-24.04 -u root -- bash lab/testes-linux.sh    # como no CI: 74 de 74
+npm test                                                   # no Windows: 79 de 91 passam
+wsl -d Ubuntu-24.04 -u root -- bash lab/testes-linux.sh    # como no CI: 91 de 91
 ```
 
 No Windows, 12 testes não se aplicam: conferem permissões POSIX (chmod 600/700), rodam
 `instalar/publicar-nginx.sh` (exige root e bash) e o atualizador (git + tar + scripts bash). O
 `testes-linux.sh` roda a suíte inteira como root no WSL, com o Node de `NODE_VERSION` baixado de
 nodejs.org (conferido por SHA-256) para `~/.dmk-lab` dentro do Linux — nada é instalado no sistema.
+
+Com a máquina muito ocupada, "fila de quem não consulta" pode falhar: o teste passa de 2 minutos, prazo em que o
+conector para de guardar eventos para quem nunca consultou. Rode só ele de novo:
+`node --test --test-name-pattern="fila de quem" tests/atendimento.test.js`.
 
 `node ferramentas/conferir-baileys.js` confere a biblioteca do WhatsApp sem rede. Com `--qr` ela abre
 uma conexão de teste com os servidores do WhatsApp até receber um QR (não vincula nada).

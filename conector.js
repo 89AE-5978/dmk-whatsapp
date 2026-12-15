@@ -104,6 +104,7 @@ function criarServidor({ dataDir, chaveAdmin, fabricaMotor, simulado = false, lo
     // Só no modo simulado: faz o papel do celular e do WhatsApp para testar um sistema sem número real.
     if (simulado && acao === 'simular-leitura-qr') { sessoes.motor.lerQr(id, b.telefone); return json(sessoes.ver(id)); }
     if (simulado && acao === 'simular-mensagem') { await sessoes.motor.receber(id, b); return json({ ok: true }); }
+    if (simulado && acao === 'simular-resposta') { await sessoes.motor.responder(id, b); return json({ ok: true }); }
     throw fail('Rota não encontrada.', 404);
   }
 

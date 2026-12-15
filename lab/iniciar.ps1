@@ -22,7 +22,7 @@ if (-not (Test-Path (Join-Path $raiz 'node_modules\@whiskeysockets\baileys'))) {
 
 if (Test-Path $pidArq) {
   $antigo = Get-Process -Id ([int](Get-Content $pidArq)) -ErrorAction SilentlyContinue
-  if ($antigo) { Write-Host "Já está rodando (PID $($antigo.Id)). Use lab\parar.ps1 antes."; exit 0 }
+  if ($antigo -and $antigo.ProcessName -eq 'node') { Write-Host "Já está rodando (PID $($antigo.Id)). Use lab\parar.ps1 antes."; exit 0 }
 }
 $ocupada = Get-NetTCPConnection -LocalPort $Porta -State Listen -ErrorAction SilentlyContinue
 if ($ocupada) { throw "A porta $Porta já está em uso (PID $($ocupada[0].OwningProcess)). Pare o outro serviço ou use -Porta." }

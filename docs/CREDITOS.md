@@ -8,7 +8,7 @@ avisos originais ficam neste arquivo e devem acompanhar qualquer cópia autoriza
 
 | | |
 |---|---|
-| Pacote | `@whiskeysockets/baileys` **7.0.0-rc14** |
+| Pacote | `@whiskeysockets/baileys` **7.2.2** |
 | Autoria | Rajeh Taher / **WhiskeySockets** |
 | Licença | **MIT** |
 | Repositório | https://github.com/WhiskeySockets/Baileys |
@@ -22,7 +22,8 @@ autores.
 O que o DMK WhatsApp acrescenta em volta dela: várias sessões no mesmo serviço, protocolo HTTP para os
 sistemas, histórico por conexão, distribuição de atendimento (leads), chatbot, painel, e as proteções
 contra travamento descritas em [API.md](API.md) — entre elas a confirmação do aviso `<status>`, que a
-biblioteca não fazia e que deixava a sessão "conectada e muda".
+biblioteca não fazia até a 7.0.0-rc14 e que deixava a sessão "conectada e muda" (a 7.2.2 já confirma; a nossa se
+desliga sozinha).
 
 Por ser uma biblioteca **não oficial**, valem os avisos dos Termos de Uso: o WhatsApp pode mudar sem
 avisar, recursos podem parar até sair atualização, e o número pode ser limitado ou bloqueado. Recursos

@@ -43,15 +43,14 @@ assert.deepEqual(F.limpar(e),e,'limpar não muda o que já está certo');
 assert.equal(F.limparEnvio(null),null);assert.equal(F.limparEnvio({body:'x',items:[]}),null);assert.equal(F.limparEnvio({body:'',items:[{id:'o1',label:'A'}]}),null);
 assert.equal(F.limparEnvio({body:'x',items:[{id:'tem espaço',label:'A'},{id:'o2',label:''}]}),null,'ids e rótulos inválidos são descartados');
 const b3=F.limparEnvio({style:'buttons',body:'Escolha',items:[{id:'o1',label:'Sim'},{id:'o2',label:'Não'}]});assert.equal(b3.style,'buttons');
-const cb=F.conteudoEnvio(b3).viewOnceMessage.message.interactiveMessage;assert.equal(cb.body.text,'Escolha');assert.deepEqual(cb.nativeFlowMessage.buttons.map(x=>[x.name,JSON.parse(x.buttonParamsJson)]),[['quick_reply',{display_text:'Sim',id:'o1'}],['quick_reply',{display_text:'Não',id:'o2'}]]);
+const cb=F.conteudoEnvio(b3).interactiveMessage;assert.equal(cb.nativeFlowMessage.messageVersion,1,'1.5.0: sem a versão o WhatsApp Web mostra só um aviso');assert.equal(cb.body.text,'Escolha');assert.deepEqual(cb.nativeFlowMessage.buttons.map(x=>[x.name,JSON.parse(x.buttonParamsJson)]),[['quick_reply',{display_text:'Sim',id:'o1'}],['quick_reply',{display_text:'Não',id:'o2'}]]);
 assert.equal(F.limparEnvio({style:'buttons',body:'x',items:[1,2,3,4].map(n=>({id:'o'+n,label:'Op '+n}))}).style,'list','mais de 3 botões vira lista');
 assert.equal(F.limparEnvio({style:'buttons',body:'x',items:[{id:'o1',label:'Um rótulo comprido demais para botão'}]}).style,'list');
 const l=F.limparEnvio({style:'list',body:'Como ajudar?',button:'Abrir o menu de opções agora',items:[{id:'o1',label:'2ª via'},{id:'o2',label:'Quero falar com um atendente humano'},...Array.from({length:12},(_,i)=>({id:'x'+i,label:'L'+i}))]});
-assert.equal(l.items.length,10);assert.equal(l.button,'Abrir o menu de opçõ');const sel=JSON.parse(F.conteudoEnvio(l).viewOnceMessage.message.interactiveMessage.nativeFlowMessage.buttons[0].buttonParamsJson);
+assert.equal(l.items.length,10);assert.equal(l.button,'Abrir o menu de opçõ');const sel=JSON.parse(F.conteudoEnvio(l).interactiveMessage.nativeFlowMessage.buttons[0].buttonParamsJson);
 assert.equal(sel.title,l.button);assert.deepEqual(sel.sections[0].rows.slice(0,2),[{id:'o1',title:'2ª via',description:''},{id:'o2',title:'Quero falar com um aten…',description:'Quero falar com um atendente humano'}]);
-assert.equal(F.NOS_ENVIO[0].tag,'biz');assert.equal(F.NOS_ENVIO[0].content[0].content[0].attrs.name,'mixed');
 // o que mandamos, se voltar para nós, é lido pelo mesmo leitor (ida e volta)
-assert.deepEqual(F.estrutura(F.conteudoEnvio(b3).viewOnceMessage.message),{tipo:'interativa',corpo:'Escolha',opcoes:[{rotulo:'Sim',tipo:'resposta'},{rotulo:'Não',tipo:'resposta'}]});
+assert.deepEqual(F.estrutura(F.conteudoEnvio(b3)),{tipo:'interativa',corpo:'Escolha',opcoes:[{rotulo:'Sim',tipo:'resposta'},{rotulo:'Não',tipo:'resposta'}]});
 });
 
 // ---- 1.3.12: enquete, localização e contato ----
@@ -85,8 +84,65 @@ test('1.3.21: botão de pagamento (payment_info) e nomes técnicos não viram te
  assert.equal(F.limpar({tipo:'interativa',corpo:'x',opcoes:[{rotulo:'payment_info'}]}).opcoes[0].rotulo,'Pagamento','estrutura vinda de conector antigo também');
  const l=F.limparEnvio({style:'list',body:'Escolha',items:[{id:'o1',label:'Plano A',description:'Até 2 usuários'},{id:'o2',label:'Plano B'}]});
  assert.deepEqual(l.items,[{id:'o1',label:'Plano A',description:'Até 2 usuários'},{id:'o2',label:'Plano B'}]);
- const rows=JSON.parse(F.conteudoEnvio(l).viewOnceMessage.message.interactiveMessage.nativeFlowMessage.buttons[0].buttonParamsJson).sections[0].rows;
+ const rows=JSON.parse(F.conteudoEnvio(l).interactiveMessage.nativeFlowMessage.buttons[0].buttonParamsJson).sections[0].rows;
  assert.deepEqual(rows,[{id:'o1',title:'Plano A',description:'Até 2 usuários'},{id:'o2',title:'Plano B',description:''}]);
  assert.equal(F.limparEnvio({style:'buttons',body:'x',items:[{id:'o1',label:'Sim',description:'d'}]}).style,'list','botão não tem descrição: vira lista');
  assert.deepEqual(F.limparEnvio({style:'buttons',body:'x',items:[{id:'o1',label:'Sim'}]}).items,[{id:'o1',label:'Sim'}],'sem descrição: igual ao 1.3.20');
+});
+
+// ---- 1.5.0: Pix, botões de ação e escolha do cliente (chaves e nomes fictícios) ----
+const pix = (p, x = {}) => F.conferirEnvio({ style: 'pix', ...x, pix: { name: 'Loja Fictícia', ...p } });
+const EVP = '00000000-0000-4000-8000-000000000000';
+test('1.5.0 Pix: chave conferida por tipo; errada é recusada com o motivo', () => {
+  const ok = (key_type, key) => pix({ key_type, key }).pix.key;
+  assert.equal(ok('CPF', '529.982.247-25'), '52998224725'); assert.equal(ok('CNPJ', '11.222.333/0001-81'), '11222333000181');
+  assert.equal(ok('CNPJ', '12.ABC.345/01DE-35'), '12ABC34501DE35', 'CNPJ alfanumérico'); assert.equal(ok('cpf', '52998224725'), '52998224725');
+  assert.equal(ok('EMAIL', 'Pix@Exemplo.test'), 'pix@exemplo.test'); assert.equal(ok('EVP', EVP), EVP);
+  assert.equal(ok('PHONE', '(87) 99999-0000'), '+5587999990000'); assert.equal(ok('PHONE', '+5587999990000'), '+5587999990000');
+  assert.equal(ok('PHONE', '55999990000'), '+5555999990000', 'DDD 55 não é confundido com o DDI');
+  for (const [t, k] of [['CPF', '52998224724'], ['CPF', '11111111111'], ['CNPJ', '11222333000180'], ['EMAIL', 'sem-arroba'], ['PHONE', '123'], ['EVP', 'abc'], ['CNPJ', '52998224725']]) assert.throws(() => ok(t, k), /a chave não confere com o tipo/, t + ' ' + k);
+  assert.throws(() => ok('BANCO', 'x'), /key_type deve ser/); assert.throws(() => ok('constructor', 'x'), /key_type deve ser/);
+  assert.throws(() => pix({ key_type: 'EVP', key: EVP, name: '' }), /nome do recebedor/); assert.throws(() => F.conferirEnvio({ style: 'pix' }), /Pix inválido/);
+  for (const amount of [0, -1, '129,90', 1.999, 'abc', true, Infinity, 1e9, '']) assert.throws(() => pix({ key_type: 'EVP', key: EVP, amount }), /amount/, String(amount));
+  assert.throws(() => pix({ key_type: 'EVP', key: EVP, amount: 1, reference: 'com espaço' }), /reference/);
+  assert.equal(F.limparEnvio({ style: 'pix', pix: { key: 'x' } }), null);
+});
+test('1.5.0 Pix: sem valor é o cartão da chave (payment_info); com valor é cobrança (review_and_pay)', () => {
+  const botao = (s) => { const b = F.conteudoEnvio(s).interactiveMessage.nativeFlowMessage; assert.equal(b.messageVersion, 1); assert.equal(b.buttons.length, 1); return { name: b.buttons[0].name, p: JSON.parse(b.buttons[0].buttonParamsJson) }; };
+  const so = botao(pix({ key_type: 'EVP', key: EVP }));
+  // os mesmos campos da mensagem real de uma empresa (ver docs/API.md 6.9)
+  assert.match(so.p.reference_id, /^PIX[0-9A-F]{12}$/); delete so.p.reference_id;
+  const zero = { value: 0, offset: 100 };
+  assert.deepEqual(so, { name: 'payment_info', p: { currency: 'BRL', total_amount: zero, type: 'physical-goods', payment_settings: [{ type: 'pix_static_code', pix_static_code: { merchant_name: 'Loja Fictícia', key: EVP, key_type: 'EVP' } }], share_payment_status: false, order: { status: 'pending', subtotal: zero, order_type: 'ORDER', items: [{ name: '', amount: zero, quantity: 0, sale_amount: zero }] }, referral: 'chat_attachment' } });
+  const cob = botao(pix({ key_type: 'EVP', key: EVP, amount: 129.9, description: 'Mensalidade', reference: 'FAT-1' }, { body: 'Sua fatura' }));
+  assert.equal(cob.name, 'review_and_pay'); assert.equal(cob.p.reference_id, 'FAT-1'); assert.deepEqual(cob.p.total_amount, { value: 12990, offset: 100 });
+  assert.deepEqual(cob.p.order.items, [{ retailer_id: 'custom-item-FAT-1', name: 'Mensalidade', amount: { value: 12990, offset: 100 }, quantity: 1, isCustomItem: true, isQuantitySet: true }]);
+  for (const [a, c] of [[0.07, 7], ['1.1', 110], [1234.56, 123456], [19.99, 1999], [4.35, 435]]) assert.equal(pix({ key_type: 'EVP', key: EVP, amount: a }).pix.cents, c);
+  const s = pix({ key_type: 'EVP', key: EVP, amount: 1500, reference: 'R1' }, { body: 'x' }); assert.deepEqual(F.limparEnvio(s), s, 'conferir duas vezes não muda nada');
+  // ida e volta: o nosso leitor mostra a chave e o valor; cartão sem valor não vira "R$ 0,00"
+  assert.deepEqual(F.estrutura(F.conteudoEnvio(s)).opcoes, [{ rotulo: 'Copiar chave Pix · Loja Fictícia', tipo: 'copiar', valor: EVP, descricao: 'Valor: R$\u00a01.500,00' }]);
+  assert.equal(F.estrutura(F.conteudoEnvio(pix({ key_type: 'EVP', key: EVP }))).opcoes[0].descricao, undefined);
+});
+test('1.5.0: texto de reserva sempre traz a chave, o link e o código', () => {
+  const s = pix({ key_type: 'EVP', key: EVP, amount: 1500 }, { body: 'Sua fatura' });
+  assert.equal(F.textoComReserva(s, ''), 'Sua fatura\nCobrança: R$ 1.500,00\nPix para Loja Fictícia\nChave (aleatória): ' + EVP);
+  assert.equal(F.textoComReserva(s, 'Pague: ' + EVP), 'Pague: ' + EVP, 'texto que já traz a chave não muda');
+  assert.equal(F.textoComReserva(s, 'Pague aí'), 'Pague aí\nChave Pix (aleatória): ' + EVP + ' — Loja Fictícia');
+  assert.equal(F.textoComReserva(null, undefined), ''); assert.equal(F.textoComReserva({ style: 'list' }, 'x'), 'x');
+});
+test('1.5.0: botões de ação (link, copiar e ligar)', () => {
+  const s = F.conferirEnvio({ style: 'actions', body: 'Fatura', items: [{ type: 'link', label: 'Abrir', url: 'https://exemplo.test/f' }, { type: 'copy', label: 'Copiar', code: '000201' }, { type: 'call', label: 'Ligar', phone: '55 87 99999-0000' }] });
+  assert.deepEqual(F.conteudoEnvio(s).interactiveMessage.nativeFlowMessage.buttons.map((b) => [b.name, JSON.parse(b.buttonParamsJson)]), [['cta_url', { display_text: 'Abrir', url: 'https://exemplo.test/f', merchant_url: 'https://exemplo.test/f' }], ['cta_copy', { display_text: 'Copiar', copy_code: '000201' }], ['cta_call', { display_text: 'Ligar', phone_number: '+5587999990000' }]]);
+  assert.equal(F.textoComReserva(s, 'Fatura'), 'Fatura\nAbrir: https://exemplo.test/f\nCopiar: 000201\nLigar: +5587999990000');
+  const ruim = (items, re, body = 'x') => assert.throws(() => F.conferirEnvio({ style: 'actions', body, items }), re);
+  ruim([], /1 a 3/); ruim(Array(4).fill({ type: 'copy', label: 'a', code: '1' }), /1 a 3/); ruim([{ type: 'link', label: 'a', url: 'javascript:alert(1)' }], /url/);
+  ruim([{ type: 'copy', label: 'a' }], /code/); ruim([{ type: 'call', label: 'a', phone: '1' }], /phone/); ruim([{ type: 'x', label: 'a' }], /type/); ruim([{ type: 'copy', code: '1' }], /label/); ruim([{ type: 'copy', label: 'a', code: '1' }], /body/, '');
+});
+test('1.5.0: escolha do cliente vem com o id nos quatro formatos de resposta', () => {
+  const c = { contextInfo: { stanzaId: 'ORIG1' } };
+  assert.deepEqual(F.escolha({ templateButtonReplyMessage: { selectedId: 'fin', selectedDisplayText: 'Financeiro', ...c } }), { id: 'fin', label: 'Financeiro', messageId: 'ORIG1' });
+  assert.deepEqual(F.escolha({ buttonsResponseMessage: { selectedButtonId: 'fin', selectedDisplayText: 'Financeiro' } }), { id: 'fin', label: 'Financeiro' });
+  assert.deepEqual(F.escolha({ listResponseMessage: { title: 'Financeiro', singleSelectReply: { selectedRowId: 'fin' } } }), { id: 'fin', label: 'Financeiro' });
+  assert.deepEqual(F.escolha({ interactiveResponseMessage: { body: { text: 'Financeiro' }, nativeFlowResponseMessage: { paramsJson: '{"id":"fin"}' }, ...c } }), { id: 'fin', label: 'Financeiro', messageId: 'ORIG1' });
+  assert.equal(F.escolha({ conversation: 'oi' }), null); assert.equal(F.escolha({ interactiveResponseMessage: { nativeFlowResponseMessage: { paramsJson: '{quebrado' } } }), null);
 });

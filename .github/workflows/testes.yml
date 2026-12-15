@@ -9,7 +9,8 @@ jobs:
         with:
           node-version-file: NODE_VERSION
       - run: for f in instalar/*.sh ferramentas/dmk-wa; do bash -n "$f"; done
-      # Os testes usam o motor simulado e uma biblioteca falsa no lugar do Baileys: não precisam de rede.
+      # Os testes não falam com o WhatsApp, mas o cadastro do 2FA usa o qrcode e o baileys-real usa a biblioteca.
+      - run: npm install --omit=dev --no-audit --no-fund --no-package-lock
       # Como root, igual à VPS: publicar-nginx.sh recusa rodar sem root (os testes dele ficavam vermelhos desde a 1.1.0).
       - run: sudo -E env "PATH=$PATH" node --test tests/*.test.js
   # Instala as dependências de verdade (as mesmas versões da VPS) e confere a biblioteca do WhatsApp:

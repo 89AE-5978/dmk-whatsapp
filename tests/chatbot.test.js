@@ -101,7 +101,7 @@ test('o chatbot atende, segue o fluxograma, guarda a resposta e transfere para o
   assert.deepEqual(textos(s), ['Olá Marta! 1 - Suporte  2 - Financeiro'], 'responde o primeiro contato');
   assert.ok(s.acoes().some((a) => a.tipo === 'read'), 'marcou como lida');
   assert.ok(s.acoes().some((a) => a.tipo === 'presence' && a.state === 'composing'), 'mostrou "digitando"');
-  assert.equal(s.enviados()[0].opcoes.interactive.style, 'botoes', 'enviou com botões');
+  assert.equal(s.enviados()[0].opcoes.interactive.style, 'buttons', 'enviou com botões');
 
   await s.cliente('1');
   assert.equal(textos(s).at(-1), 'Qual o problema?', 'o número da opção leva ao nó certo');
@@ -283,4 +283,16 @@ test('evento do robô chega a quem declara bot, sem depender de routing', async 
   await s.cliente('oi'); await s.cliente('1'); await s.cliente('minha internet caiu');
   assert.deepEqual(await tipos(loja, 'actions,bot'), ['transferir'], 'quem declarou bot recebe a transferência');
   assert.deepEqual(await tipos(gestao, 'actions,routing'), [], 'quem não declarou bot não recebe');
+});
+
+test('1.5.0: lista do chatbot — estilo certo, descrição e rótulo comprido escolhido pelo id', async (t) => {
+  const s = await subir(); t.after(() => s.app.encerrar());
+  const loja = await s.conectar('Loja'), comprido = 'Quero falar com um atendente agora';
+  const fluxo = { inicio: 'menu', nos: { menu: { tipo: 'pergunta', texto: 'Menu', estilo: 'lista', opcoes: [{ rotulo: 'Segunda via', descricao: 'Boleto', ir: 'fim' }, { rotulo: comprido, ir: 'humano' }] }, fim: { tipo: 'encerrar', texto: 'Segue o boleto' }, humano: { tipo: 'transferir', texto: 'Já vou chamar' } } };
+  assert.equal((await s.pub('PUT', '/bot', { fluxo, ativo: true, atende_novos: true }, loja.token)).status, 200);
+  await s.cliente('oi');
+  const menu = s.enviados().at(-1), i = menu.opcoes.interactive; assert.equal(i.style, 'list'); assert.equal(i.items[0].description, 'Boleto');
+  await s.app.sessoes.motor.responder(menu.conta, { de: menu.to, mensagemId: menu.externalId, opcoes: ['op2'] });
+  for (let n = 0; n < 40 && textos(s).length < 2; n++) await new Promise((ok) => setTimeout(ok, 50));
+  assert.equal(textos(s).at(-1), 'Já vou chamar', 'o WhatsApp devolve o título cortado; vale o id');
 });

@@ -105,6 +105,7 @@ test('lista/botões nativos (1.3.4): monta a mensagem e entrega pelo relayMessag
   const relays = [], textos = [];
   const lib = bibliotecaFalsa({ enviar: async (jid, c) => { textos.push(c.text); return { key: { id: 'T' + textos.length, remoteJid: jid, fromMe: true }, message: { conversation: c.text } }; } });
   lib.modulo.generateWAMessageFromContent = (jid, conteudo, opcoes) => ({ key: { id: 'NATIVA1', remoteJid: jid, fromMe: true }, message: conteudo, userJid: opcoes.userJid });
+  lib.modulo.getBizNodeForMessage = () => ({ tag: 'biz', attrs: {} });
   const runtimes = new Map(), guardados = [];
   const motor = createBaileysManager({ runtimeMap: runtimes, authRoot: raiz(), loadModule: () => lib.modulo, minSendIntervalMs: 0, saveMessage: async (_, m) => { guardados.push(m.key.id); } });
   await motor.start(conta); await conectado(runtimes);
@@ -113,7 +114,7 @@ test('lista/botões nativos (1.3.4): monta a mensagem e entrega pelo relayMessag
   const out = await motor.sendText(conta, '5581999990001', 'Como ajudar?\n1. 2ª via\n2. Atendente', { interactive: pedido });
   assert.equal(out.externalId, 'NATIVA1'); assert.equal(out.native, true); assert.equal(textos.length, 0, 'não mandou o texto junto');
   assert.equal(relays.length, 1); assert.equal(relays[0].opcoes.messageId, 'NATIVA1'); assert.equal(relays[0].opcoes.additionalNodes[0].tag, 'biz');
-  const linhas = JSON.parse(relays[0].message.viewOnceMessage.message.interactiveMessage.nativeFlowMessage.buttons[0].buttonParamsJson).sections[0].rows;
+  const linhas = JSON.parse(relays[0].message.interactiveMessage.nativeFlowMessage.buttons[0].buttonParamsJson).sections[0].rows;
   assert.deepEqual(linhas.map((r) => [r.id, r.title]), [['o1', '2ª via'], ['o2', 'Atendente']]);
   assert.deepEqual(guardados, ['NATIVA1'], 'o conteúdo fica guardado para pedidos de reenvio');
   // pedido inválido: ignora o nativo e manda o texto
