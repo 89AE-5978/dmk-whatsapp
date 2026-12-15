@@ -1,5 +1,13 @@
 # Histórico
 
+## 1.4.3 — 15/12/2026 — Número com e sem o 9 no primeiro contato
+
+- Primeiro contato com número do Brasil: o envio ia direto para o número digitado. Se a conta não usa o 9 extra (ou
+  usa e veio sem), a mensagem saía como enviada e não chegava; número sem WhatsApp também saía como enviado. Agora o
+  conector consulta o número com e sem o 9 antes de enviar, usa o que existe e recusa (`400`) o que não tem WhatsApp.
+- Quem já escreveu não é consultado. Sem resposta da consulta, vale o número enviado, como antes.
+- Quando o endereço muda, a resposta do `POST /send` traz `peer`. Sistemas atuais continuam funcionando sem mudança.
+
 ## 1.4.2 — 04/12/2026 — DMK Zap no autenticador e opção de desativar 2FA
 
 - Novos QR codes identificam a conta e o emissor como **DMK Zap**, sem o rótulo genérico Administrador. Cadastros já existentes não são renomeados automaticamente no aplicativo.
