@@ -119,6 +119,45 @@ async function http(metodo, caminho, { corpo, token, headers = {} } = {}) {
     const r = await pub('POST', '/send', P, { to: CLIENTE.de, text: '1) Vendas\n2) Suporte', request_id: 'lab-prisma-' + sufixo + '-0002', interactive: { style: 'list', body: 'Escolha um setor', items: [{ id: 'vendas', label: 'Vendas' }, { id: 'suporte', label: 'Suporte', description: 'Dúvidas e problemas' }] } });
     exigir(r.status === 200, JSON.stringify(r.corpo)); return `interactive=${r.corpo.interactive}`;
   });
+  // 1.5.0: formatos do WhatsApp. O simulado confere o pedido e monta a mensagem; NÃO prova que o celular mostra.
+  const enviarP = (n, corpo) => pub('POST', '/send', P, { to: CLIENTE.de, request_id: 'lab-prisma-' + sufixo + '-' + n, ...corpo });
+  const clienteResponde = async (mensagemId, opcao) => {
+    const r = await admin('POST', `/sessoes/${sessao.id}/simular-resposta`, { ...CLIENTE, mensagemId, opcoes: [opcao] }); exigir(r.status === 200, JSON.stringify(r.corpo));
+    await new Promise((ok) => setTimeout(ok, 200));
+    const ev = (await pub('GET', '/events', P)).corpo.events; await pub('POST', '/ack', P, { ids: ev.map((e) => e.id) });
+    const m = ev.filter((e) => e.type === 'message' && !e.data.outgoing).at(-1); exigir(m, 'a resposta do cliente não chegou'); return m.data;
+  };
+  await passo('Enquete: envio e voto do cliente', async () => {
+    const r = await enviarP('0003', { text: 'Melhor dia? 1) Segunda 2) Terça', native: { type: 'poll', name: 'Melhor dia?', options: ['Segunda', 'Terça'] } }); exigir(r.status === 200, JSON.stringify(r.corpo));
+    const m = await clienteResponde(r.corpo.externalId, 'Terça'); exigir(m.text === 'Enquete "Melhor dia?": Terça', m.text); return m.text;
+  });
+  await passo('Lista: a linha escolhida volta com o id', async () => {
+    const r = await enviarP('0004', { text: '1) Segunda via\n2) Atendente', interactive: { style: 'list', body: 'Como podemos ajudar?', items: [{ id: 'boleto', label: 'Segunda via' }, { id: 'humano', label: 'Quero falar com um atendente' }] } }); exigir(r.corpo.interactive === true, JSON.stringify(r.corpo));
+    const m = await clienteResponde(r.corpo.externalId, 'humano'); exigir(m.choice?.id === 'humano', JSON.stringify(m.choice)); return `choice.id=${m.choice.id}`;
+  });
+  await passo('Botões: o botão tocado volta com o id', async () => {
+    const r = await enviarP('0005', { text: 'Confirma? 1) Sim 2) Não', interactive: { style: 'buttons', body: 'Confirma?', items: [{ id: 'sim', label: 'Sim' }, { id: 'nao', label: 'Não' }] } }); exigir(r.corpo.interactive === true, JSON.stringify(r.corpo));
+    const m = await clienteResponde(r.corpo.externalId, 'sim'); exigir(m.choice?.id === 'sim' && m.choice.label === 'Sim', JSON.stringify(m.choice)); return `choice.id=${m.choice.id}`;
+  });
+  await passo('Botões de ação: abrir link, copiar código e ligar', async () => {
+    const r = await enviarP('0006', { interactive: { style: 'actions', body: 'Sua fatura (fictícia)', items: [{ type: 'link', label: 'Abrir fatura', url: 'https://exemplo.test/fatura' }, { type: 'copy', label: 'Copiar código', code: '0000-FICTICIO' }, { type: 'call', label: 'Ligar', phone: '5500900000001' }] } }); exigir(r.corpo.interactive === true, JSON.stringify(r.corpo));
+  });
+  const PIX = { key: '00000000-0000-4000-8000-000000000000', key_type: 'EVP', name: 'Loja Fictícia' };
+  await passo('Pix: cartão da chave, sem valor', async () => { const r = await enviarP('0007', { interactive: { style: 'pix', pix: PIX } }); exigir(r.corpo.interactive === true, JSON.stringify(r.corpo)); });
+  await passo('Pix: cobrança com valor (repetir o pedido não cobra duas vezes)', async () => {
+    const corpo = { interactive: { style: 'pix', body: 'Mensalidade (fictícia)', pix: { ...PIX, amount: 10.5, description: 'Mensalidade', reference: 'LAB-' + sufixo } } };
+    const a = await enviarP('0008', corpo), b = await enviarP('0008', corpo); exigir(a.corpo.interactive === true, JSON.stringify(a.corpo)); exigir(a.corpo.externalId === b.corpo.externalId, 'repetiu o envio');
+  });
+  await passo('Pix: chave errada é recusada com o motivo (400)', async () => {
+    const r = await enviarP('0009', { interactive: { style: 'pix', pix: { ...PIX, key: '11111111111', key_type: 'CPF' } } }); exigir(r.status === 400, 'esperava 400, veio ' + r.status); return r.corpo.error;
+  });
+  await passo('Localização, contato, resposta citada, reação e edição', async () => {
+    const envios = [['0010', { text: 'Estamos aqui', native: { type: 'location', lat: -8.0714, lng: -39.1247, name: 'Loja Fictícia' } }], ['0011', { text: 'Suporte', native: { type: 'contact', name: 'Suporte Fictício', phone: '5500900000001' } }], ['0012', { text: 'Respondendo', reply: { id: msgId, from_me: false, body: 'Olá!' } }]];
+    let ultimo; for (const [n, c] of envios) { ultimo = await enviarP(n, c); exigir(ultimo.status === 200, JSON.stringify(ultimo.corpo)); }
+    const re = await pub('POST', '/react', P, { to: CLIENTE.de, messageId: msgId, emoji: '👍' }); exigir(re.status === 200, JSON.stringify(re.corpo));
+    const ed = await pub('POST', '/edit', P, { to: CLIENTE.de, messageId: ultimo.corpo.externalId, text: 'Respondendo (editado)' }); exigir(ed.status === 200, JSON.stringify(ed.corpo));
+  });
+  await passo('Mensagem de voz (ogg/opus)', async () => { const r = await enviarP('0013', { text: '🎤 Voz', media: { base64: Buffer.from('OggS-ficticio').toString('base64'), mimetype: 'audio/ogg; codecs=opus', filename: 'voz.ogg', voz: true } }); exigir(r.status === 200, JSON.stringify(r.corpo)); });
   await passo('Histórico: /conversations e /messages da conexão que atende', async () => {
     const conv = (await pub('GET', '/conversations', P)).corpo; const lista = conv.conversations || conv;
     const c = (Array.isArray(lista) ? lista : []).find((x) => String(x.phone || x.peer).includes(CLIENTE.de)); exigir(c && c.mine, 'conversa não aparece como minha');

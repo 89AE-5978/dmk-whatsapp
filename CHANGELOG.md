@@ -1,5 +1,44 @@
 # Histórico
 
+## 1.5.0 — 15/12/2026 — Pix, botões de ação e Baileys 7.2.2 (em validação)
+
+**Situação: publicada para teste.** Passou nos testes automáticos e no laboratório simulado. Nenhum formato foi conferido
+ainda num celular de verdade; lista, botões, botões de ação e Pix continuam experimentais até lá.
+
+Objetivo: conferir os formatos que já existiam, acrescentar Pix e botões de ação e atualizar a biblioteca.
+
+Novo:
+- **Pix** em `POST /send` (`interactive` com `style: "pix"`): cartão da chave ou cobrança com valor. A chave é
+  conferida pelo tipo antes de sair; a que não confere volta `400` com o motivo.
+- **Botões de ação** (`style: "actions"`): abrir link, copiar código e ligar, até 3.
+- Evento `message` ganhou `choice` (`id`, `label`, `messageId`) quando o cliente toca num botão ou numa lista.
+- Laboratório: o simulado responde enquete, lista e botões; roteiro com 27 passos; `lab/teste-celular.js` para
+  conferir num número de teste.
+
+Corrigido (já acontecia na 1.4.2):
+- Voto de enquete não abria quando o WhatsApp endereçava o contato por LID.
+- Lista devolvia o título cortado, e não o `id` prometido na documentação: agora o `id` vem em `choice.id`. O
+  `text` não mudou.
+- `reply` era ignorado em lista e botões.
+- Chatbot: o estilo "botões" saía como lista, a descrição da opção não ia, e rótulo comprido escolhido na lista não
+  era reconhecido.
+- Pix recebido sem valor aparecia como "R$ 0,00".
+- `lab/iniciar.ps1` achava que o laboratório estava ligado quando outro programa usava o mesmo número de processo.
+
+Biblioteca: Baileys de 7.0.0-rc14 para **7.2.2**. Corrige as seis falhas de segurança publicadas que atingem a
+rc14 (três altas). A 7.2.2 também já traz a correção da falha crítica das versões 7.1.1 a 7.2.1, que a rc14 não
+tem. Sessão criada na rc14 abriu na 7.2.2 e voltou para a
+rc14 em teste com dados fictícios, sem novo QR.
+
+Compatibilidade: nenhuma rota, credencial ou campo foi removido ou renomeado; `interactive` com `list` e `buttons`
+continua igual para quem já usa.
+
+Verificações: suíte completa no Linux (Node 22.23.5) e no Windows, roteiro simulado, biblioteca real com conexão falsa,
+QR gerado pelos servidores do WhatsApp sem vincular número e painel aberto no navegador.
+
+Pendências: conferir cada formato em Android, iPhone e WhatsApp Web; levar `whatsapp-formatos.js` para o DMK Prisma.
+De fora, com motivo, na seção 15 de `docs/API.md`.
+
 ## 1.4.3 — 15/12/2026 — Número com e sem o 9 no primeiro contato
 
 - Primeiro contato com número do Brasil: o envio ia direto para o número digitado. Se a conta não usa o 9 extra (ou

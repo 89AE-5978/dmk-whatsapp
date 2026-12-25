@@ -34,6 +34,13 @@ Estes quatro arquivos vieram de `dmksolutions/DMK-Prisma`, pasta `sistema/lib`, 
   aceito; `voz`, `figurinha` e `segundos` no `media` entregue ao sistema.
 - 1.4.3: opção `resolver` (confere o telefone com e sem o 9 antes do envio) e `peer` na resposta do `/send`.
 
+1.5.0 (o `whatsapp-formatos.js` mudou: levar as mudanças para a cópia do DMK Prisma, que deve ficar igual):
+- `whatsapp-formatos.js`: Pix (`pix`) e botões de ação (`actions`) no envio, `conferirEnvio` com o motivo da recusa,
+  `escolha` (id do botão ou da linha tocada), mensagem interativa sem o embrulho de visualização única.
+- `whatsapp-baileys.js`: nós de envio pela própria biblioteca (`getBizNodeForMessage`), citação em lista/botões/Pix,
+  voto de enquete com endereço LID, registro `message-secret` fora do disco.
+- `dmk-chat-connector.js`: `text` opcional só em `pix` e `actions`; a reserva sempre traz a chave, o link ou o código.
+
 `whatsapp-baileys.js` (1.3.16):
 - `sendMedia(..., { voz: true })` envia áudio com `ptt: true` (mensagem de voz); sem a opção segue `ptt: false`.
 - `mediaDescriptor` marca `voz` (áudio gravado), `figurinha` (sticker) e `segundos` (duração).

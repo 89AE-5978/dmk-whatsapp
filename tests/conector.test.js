@@ -150,3 +150,27 @@ test('arquivo de estado vazio impede a partida em vez de apagar as sessões', ()
   assert.equal(fs.readFileSync(path.join(dir, 'conector.json'), 'utf8'), '', 'nada é sobrescrito');
   assert.throws(() => criarServidor({ dataDir: pasta(), chaveAdmin: 'curta', fabricaMotor: motorSimulado }), /Chave de administrador/);
 });
+
+test('1.5.0: Pix e botões de ação pelo /send; voto e escolha voltam ao sistema', async (t) => {
+  const s = await subir(pasta()); t.after(() => s.app.encerrar());
+  const a = await sessaoPronta(s, 'Atendimento', 'gestao', '5581911110000'), to = '5581999990001', key = '00000000-0000-4000-8000-000000000000';
+  const enviar = (corpo, request_id = rid()) => s.pub('POST', '/send', { to, request_id, ...corpo }, a.token), ultimo = () => s.app.sessoes.motor.enviados.at(-1);
+  const pix = { style: 'pix', pix: { key, key_type: 'EVP', name: 'Loja Fictícia', amount: 10.5 } };
+  const r = rid(), p1 = await enviar({ interactive: pix }, r), p2 = await enviar({ interactive: pix }, r);
+  assert.equal(p1.status, 200); assert.equal(p1.corpo.interactive, true); assert.equal(p2.corpo.externalId, p1.corpo.externalId, 'repetir o pedido não cobra duas vezes');
+  assert.equal(s.app.sessoes.motor.enviados.length, 1); assert.match(ultimo().text, new RegExp(key), 'sem text, a reserva é montada com a chave');
+  assert.equal(ultimo().conteudo.interactiveMessage.nativeFlowMessage.buttons[0].name, 'review_and_pay');
+  const ruim = await enviar({ text: 'x', interactive: { style: 'pix', pix: { key: '123', key_type: 'CPF', name: 'X' } } });
+  assert.equal(ruim.status, 400); assert.match(ruim.corpo.error, /chave não confere/); assert.equal(s.app.sessoes.motor.enviados.length, 1, 'chave errada não sai');
+  assert.equal((await enviar({ text: 'x', interactive: { style: 'actions', body: 'x', items: [{ type: 'link', label: 'A', url: 'https://exemplo.test/' }] } })).corpo.interactive, true);
+  assert.equal((await enviar({ text: '', interactive: { style: 'list', body: 'x', items: [{ id: 'a', label: 'A' }] } })).status, 400, 'lista continua exigindo text');
+  // voto
+  const enq = (await enviar({ text: 'Dia?', native: { type: 'poll', name: 'Dia?', options: ['Segunda', 'Terça'] } })).corpo.externalId;
+  const responder = (b) => s.admin('POST', `/sessoes/${a.id}/simular-resposta`, { de: to, ...b });
+  assert.equal((await responder({ mensagemId: enq, opcoes: ['Terça'] })).status, 200);
+  // lista com rótulo comprido: o texto vem cortado, o id vem inteiro
+  const lista = (await enviar({ text: '1) ...', interactive: { style: 'list', body: 'Setor', items: [{ id: 'humano', label: 'Quero falar com um atendente' }] } })).corpo.externalId;
+  assert.equal((await responder({ mensagemId: lista, opcoes: ['humano'] })).status, 200); assert.equal((await responder({ mensagemId: lista, opcoes: ['nada'] })).status, 400); assert.equal((await responder({ mensagemId: 'NAOEXISTE' })).status, 404);
+  const ev = (await s.pub('GET', '/events', null, a.token)).corpo.events.filter((e) => e.type === 'message' && !e.data.outgoing).map((e) => e.data);
+  assert.deepEqual(ev.map((d) => [d.text, d.choice]), [['Enquete "Dia?": Terça', undefined], ['Quero falar com um aten…', { id: 'humano', label: 'Quero falar com um aten…', messageId: lista }]]);
+});

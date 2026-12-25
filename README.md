@@ -78,7 +78,7 @@ Fora da pasta: `/etc/systemd/system/dmk-wa-conector.service` e `/usr/local/bin/d
 - `docs/INSTALACAO.md` — instalar, criar a primeira sessão, atualizar, desinstalar.
 - `docs/LIGAR-UM-SISTEMA.md` — como ligar a gestão, o Smart Core, o Prisma ou um sistema novo.
 - `docs/API.md` — **referência completa da API**: todos os formatos de envio (texto, mídia, áudio, voz,
-  localização, contato, enquete, lista, botões), eventos, limites, erros, administração, logs e automação.
+  localização, contato, enquete, lista, botões, Pix, abrir link/copiar/ligar), eventos, limites, erros, administração, logs e automação.
   É a página que quem for integrar precisa ler.
 - `docs/PAINEL.md` — painel web para gerenciar sem terminal (acesso por túnel SSH).
 - `docs/PROMPT-PARA-AGENTES.md` — texto pronto para entregar a quem (ou ao agente que) for ligar um sistema.
@@ -92,7 +92,8 @@ Fora da pasta: `/etc/systemd/system/dmk-wa-conector.service` e `/usr/local/bin/d
 
 ## Testes
 
-`node --test tests/*.test.js` — usam um motor simulado, sem falar com o WhatsApp. Conferem o protocolo
+`npm install` e `node --test tests/*.test.js` — não falam com o WhatsApp: usam um motor simulado e, em
+`baileys-real.test.js`, a biblioteca Baileys de verdade com uma conexão falsa. Conferem o protocolo
 por sessão, o isolamento entre sessões, a fila com confirmação, a administração, o reinício e o
 atualizador (versão nova, volta automática da versão quebrada).
 

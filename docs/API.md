@@ -1,6 +1,6 @@
 # API do Conector DMK WhatsApp — referência completa
 
-Versão desta documentação: **1.3.16** (confira em `GET /health` → `versao`).
+Versão desta documentação: **1.5.0** (confira em `GET /health` → `versao`).
 Vale para o conector que roda em `/opt/dmk-whatsapp` (serviço `dmk-wa-conector`).
 
 Esta página descreve **como a API se comporta hoje**: o que dá para enviar, o que dá para receber, o
@@ -208,6 +208,9 @@ Campos de `message` que valem explicação:
   rodape?, opcoes?: [{ rotulo, tipo: "resposta"|"link"|"copiar"|"item"|"lista", valor?, descricao?,
   linhas? }], local?: { lat, lng, nome?, endereco? }, contatos?: [{ nome, telefones[] }] }`.
   Quem não usa `rich` mostra só o `text` e não perde nada.
+- **`choice`** (1.5.0) — `{ id, label?, messageId? }`: o cliente tocou num botão ou numa linha de lista. `id` é o
+  do item que você mandou; `messageId` é o `externalId` da mensagem respondida. **Use `choice.id`**: o `text`
+  dessa mensagem varia (nos botões costuma ser o `id`; na lista é o título, cortado em 24 letras).
 - **`reply`** — `{ messageId, body, type }`: a mensagem do cliente está citando outra.
 - **`routing`** (desde a 1.3.12, precisa de `X-DMK-Features: routing`) — `{ mode, state: "NOVO" |
   "EM_ATENDIMENTO" | "TODOS", owner: { id, label } | null, mine }`. É a **etiqueta de atendimento**: o
@@ -242,7 +245,7 @@ Corpo comum:
   "reply":       { "id": "ID_DA_MENSAGEM", "from_me": false, "body": "trecho citado" },
   "media":       { "base64": "...", "mimetype": "image/jpeg", "filename": "foto.jpg", "voz": false },
   "native":      { "type": "poll | location | contact", "...": "..." },
-  "interactive": { "style": "list | buttons", "body": "...", "items": [ { "id", "label" } ] }
+  "interactive": { "style": "list | buttons | actions | pix", "...": "..." }
 }
 ```
 
@@ -254,8 +257,9 @@ na outra forma, a mensagem vai para ela e a resposta traz também `"peer": "5587
 endereço dali em diante (respostas, `/claim`, `/release`). Número sem WhatsApp volta `400`. Se a consulta não responder,
 vale o número enviado.
 
-Com `interactive` (1.3.21+), a resposta traz também `"interactive": true` quando saiu como lista/botões do
-WhatsApp, ou `false` quando foi o `text` de reserva. Cada item da lista aceita `"description"` (até 72
+Com `interactive` (1.3.21+), a resposta traz também `"interactive": true` quando o WhatsApp **recebeu** a
+mensagem como lista, botões ou Pix, ou `false` quando foi o `text` de reserva. `true` não garante que o
+aparelho do cliente desenhou o cartão: o WhatsApp não avisa isso. Cada item da lista aceita `"description"` (até 72
 caracteres), mostrada na linha da lista; botões não têm descrição (com descrição, o pedido vira lista).
 
 Regras que valem para **todo** envio:
@@ -263,7 +267,8 @@ Regras que valem para **todo** envio:
 - `to`: telefone completo com DDI e DDD, só dígitos (`5587999990000`). Também aceita
   `...@s.whatsapp.net`, `...@c.us` e `...@lid` (quando o LID já foi visto pelo conector). **Grupos não
   são atendidos.**
-- `text` é **sempre obrigatório** e é a **reserva**: é o que vai se o formato especial não puder ser
+- `text` é **obrigatório** (só pode faltar em `interactive` com `actions` ou `pix`, em que o conector monta o
+  texto) e é a **reserva**: é o que vai se o formato especial não puder ser
   enviado, é o que fica no histórico e é o que aparece em quem só mostra texto. Em lista/botões,
   escreva no `text` as opções numeradas.
 - `request_id`: 16 a 100 caracteres (letras, números, `_`, `-`). **Obrigatório.** Mesmo `request_id`
@@ -355,7 +360,9 @@ Formato oficial da biblioteca, aparece como mapinha clicável. `lat`/`lng` em gr
 ```
 
 De 2 a 12 opções. **O voto volta como mensagem de texto** (`Enquete "Qual o melhor dia?": Terça`),
-enquanto a enquete estiver na memória do conector (7 dias) — não existe evento próprio de voto.
+enquanto a enquete estiver guardada no conector (7 dias) — não existe evento próprio de voto. Cada mudança
+de voto gera uma mensagem nova com a escolha atual; desmarcar tudo vira `retirou o voto`. Até a 1.4.2, o
+voto de contato que o WhatsApp endereça por LID não abria; corrigido na 1.5.0.
 
 ### 6.8 Lista e botões (experimental)
 
@@ -376,10 +383,87 @@ enquanto a enquete estiver na memória do conector (7 dias) — não existe even
 
 **Atenção, é experimental**: o WhatsApp não garante esse formato fora da API oficial da Meta e em
 alguns aparelhos ele não aparece. Por isso o `text` com as opções numeradas é obrigatório — é o que o
-cliente vê quando o cartão não passa. **Teste com o seu número antes de usar com cliente.** A escolha
-do cliente volta como mensagem de texto com o `id` da opção.
+cliente vê quando o conector não consegue montar o cartão. **Teste com o seu número antes de usar com
+cliente.** A escolha volta no evento `message`, com o `id` em `choice.id`.
 
-### 6.9 Resumo: o que dá para enviar
+### 6.9 Pix (experimental) — 1.5.0
+
+Cartão da chave, sem valor (o cliente copia a chave e digita o valor no banco):
+
+```json
+{ "to": "5587999990000", "request_id": "gestao-20261215-000001",
+  "interactive": { "style": "pix", "body": "Obrigado pela compra!",
+                   "pix": { "key": "00000000-0000-4000-8000-000000000000", "key_type": "EVP", "name": "Loja Fictícia" } } }
+```
+
+Cobrança com valor (mostra a descrição, o total e como pagar):
+
+```json
+{ "to": "5587999990000", "request_id": "gestao-20261215-000002",
+  "interactive": { "style": "pix", "body": "Sua mensalidade de dezembro", "footer": "Loja Fictícia",
+                   "pix": { "key": "11.222.333/0001-81", "key_type": "CNPJ", "name": "Loja Fictícia",
+                            "amount": 129.90, "description": "Mensalidade", "reference": "FAT-2026-12" } } }
+```
+
+| Campo de `pix` | Obrigatório | Regra |
+|---|---|---|
+| `key_type` | sim | `CPF`, `CNPJ`, `EMAIL`, `PHONE` ou `EVP` (chave aleatória) |
+| `key` | sim | Conferida pelo tipo: dígitos de CPF e CNPJ (inclusive CNPJ com letras), e-mail, telefone do Brasil, chave aleatória. Com ou sem pontuação |
+| `name` | sim | Nome do recebedor, até 60 letras |
+| `amount` | não | Reais, com ponto e até 2 casas: `129.90`. Sem ele, sai o cartão só da chave |
+| `description` | não | O que está sendo cobrado, até 60 letras (só com `amount`; padrão "Cobrança") |
+| `reference` | não | Seu código da cobrança: até 35 letras, números, `_` ou `-` (só com `amount`) |
+
+- **Chave que não confere não sai**: `400` com o motivo. O conector confere o formato, **não** se a chave
+  existe nem de quem é. Confira a chave da empresa uma vez, pagando um valor pequeno.
+- `text` é opcional. Sem ele, o conector escreve a reserva (nome, chave e valor). Se o seu `text` não tiver
+  a chave, ela é acrescentada no fim.
+- Repetir o mesmo `request_id` não cobra de novo. **O WhatsApp não avisa se o Pix foi pago**: a baixa
+  continua sendo do seu sistema ou do banco.
+- Pix "copia e cola" gerado pelo banco (código longo): use `actions` com `copy` (6.10).
+
+**De onde veio o formato.** A documentação do Baileys não descreve o Pix. Os campos foram conferidos em
+15/12/2026 numa mensagem real de empresa registrada pelo projeto
+[unoapi-cloud](https://github.com/clairton/unoapi-cloud/blob/main/src/services/transformer.ts) e em envios da
+[wa-js](https://github.com/wppconnect-team/wa-js/blob/main/src/chat/functions/sendPixKeyMessage.ts) e da
+[Evolution](https://github.com/evolution-foundation/evolution-go/blob/main/pkg/sendMessage/service/send_service.go):
+sem valor é `payment_info`; com valor é `review_and_pay`, ambos com `pix_static_code`.
+
+### 6.10 Botões de ação: abrir link, copiar e ligar (experimental) — 1.5.0
+
+```json
+{ "to": "5587999990000", "request_id": "gestao-20261215-000003",
+  "interactive": { "style": "actions", "body": "Sua fatura está pronta", "footer": "Loja Fictícia",
+                   "items": [ { "type": "link", "label": "Abrir fatura", "url": "https://exemplo.test/fatura" },
+                              { "type": "copy", "label": "Copiar código", "code": "0000-FICTICIO" },
+                              { "type": "call", "label": "Ligar", "phone": "5587999990000" } ] } }
+```
+
+De 1 a 3 itens, `label` de até 25 letras. Não dá para misturar com os botões de resposta (6.8): o WhatsApp não
+mostra a mensagem. Item inválido recusa o pedido inteiro (`400`). `text` é opcional, como no Pix. Esses botões
+agem no celular do cliente e **não geram evento** de volta.
+
+### 6.11 O que depende do aparelho
+
+Três níveis diferentes, para não confundir:
+
+1. **Teste automático**: a mensagem é montada e aceita pelo Baileys 7.2.2 de verdade.
+2. **Simulado**: o caminho completo do conector funciona. Nenhum celular participa.
+3. **Celular real**: o cartão aparece e responde. **Ainda não confirmado na 1.5.0** para nenhum formato.
+
+| Formato | Teste automático | Simulado | Celular real | O que diz o guia do Baileys (dezembro/2026) |
+|---|---|---|---|---|
+| Enquete e voto | sim | sim | falta conferir | Envio oficial da biblioteca |
+| Localização e contato | sim | sim | falta conferir | Envio oficial da biblioteca |
+| Botões (`buttons`) | sim | sim | falta conferir | Web mostra; celulares, segundo relatos; no iPhone podem vir desativados se quem envia não é conta comercial |
+| Link, copiar e ligar (`actions`) | sim | sim | falta conferir | Web mostra; celulares, segundo relatos |
+| Lista (`list`) | sim | sim | falta conferir | Web pede para abrir no celular; celulares não verificados |
+| Pix (`pix`) | sim | sim | falta conferir | Não documentado |
+
+O guia avisa que esses formatos foram feitos para contas comerciais: prefira um número de **WhatsApp Business**.
+Roteiro para conferir num celular de teste: `lab/LEIA-ME.md`.
+
+### 6.12 Resumo: o que dá para enviar
 
 | Quero mandar | Como |
 |---|---|
@@ -391,7 +475,9 @@ do cliente volta como mensagem de texto com o `id` da opção.
 | Localização | `native: { type: "location" }` |
 | Cartão de contato | `native: { type: "contact" }` |
 | Enquete | `native: { type: "poll" }` |
-| Lista / botões | `interactive` (experimental) |
+| Lista / botões | `interactive` com `list` ou `buttons` (experimental) |
+| **Pix**, com ou sem valor | `interactive` com `pix` (experimental) |
+| Abrir link, copiar código, ligar | `interactive` com `actions` (experimental) |
 | Reação, editar, apagar, digitando, visto | rotas próprias (seção 7) |
 
 ---
@@ -479,6 +565,8 @@ que o robô conversou. Detalhes, formato do fluxo e exemplos: **[CHATBOT.md](CHA
 | Enquete | 2 a 12 opções | `400` |
 | Botões | 3 itens, 20 letras no rótulo | vira lista |
 | Lista | 10 linhas | sobra é cortada |
+| Botões de ação | 3 itens, 25 letras no rótulo | `400` |
+| Pix | chave válida para o tipo, valor de 0.01 a 9999999.99 | `400` com o motivo |
 | `POST /read` | 50 ids por chamada | sobra ignorada |
 | Chamadas por minuto, por endereço de rede | 1.200 (e 20 em `/exchange`) | `429` |
 | `POST /send` por minuto | 600 por conexão | `429` |
@@ -576,7 +664,7 @@ Linhas que o conector escreve (sem conteúdo de mensagem, só o necessário):
 |---|---|
 | `✅ WhatsApp Baileys "<nome>" conectado: <número>` | Sessão no ar |
 | `[sessao N] recebida de ...9399` | Mensagem recebida (4 últimos dígitos) |
-| `[sessao N] enviando texto/voz/image/jpeg/poll/list para ...9399` | **1.3.16**: um envio aceito, com o formato |
+| `[sessao N] enviando texto/voz/image/jpeg/poll/list/pix/actions para ...9399` | **1.3.16**: um envio aceito, com o formato |
 | `[envio recusado] "<sistema>" → 409: <motivo>` | Envio barrado (validação, atendimento, fila), com quem pediu e o motivo |
 | `[BAILEYS:<nome>] Stream Errored (ack)` | Queda de stream; o conector reconecta sozinho |
 | `[BAILEYS:<nome>] conectado há 90 s sem sinal de recebimento: reabrindo a conexão (1/2)` | Watchdog de recebimento |
@@ -622,7 +710,13 @@ errado:
 | Não existe | Por quê |
 |---|---|
 | Formulários (**Flows**), catálogo, carrinho e pedidos | São da API oficial da Meta (WhatsApp Cloud API), não da biblioteca que o conector usa. |
-| Botão que abre link ou liga (CTA) no envio | A biblioteca só recebe esses formatos; mandar, não. (Mande o link no texto.) |
+| Saber se o Pix foi pago | O WhatsApp não avisa. A baixa é do seu sistema ou do banco. |
+| Saber se o cartão apareceu no aparelho | O WhatsApp confirma a entrega, não a aparência. |
+| **Carrossel** de cartões | O Baileys 7.2 monta, mas exige foto em cada cartão e no iPhone, segundo relatos, só aparecem texto e imagem. |
+| Modelo com botões (`template`) | O guia do Baileys diz que não aparece fora da API oficial. |
+| Botões e listas do formato antigo | No celular só aparecem com o aviso de "serviço seguro da Meta" na conversa, apresentando o número como empresa hospedada. Ficam como plano B, se o formato atual falhar no teste real. |
+| Boleto e cartão dentro da cobrança, botão "enviar localização", foto no topo dos botões | Sem confirmação de que aparecem fora da API oficial; avaliar depois do teste em celular. |
+| Figurinha (inclusive com som), álbum de fotos, eventos | A biblioteca envia; o conector ainda não tem rota. Fora do pedido desta versão. |
 | **Grupos** | O conector trata conversa com cliente; `to` de grupo é recusado. |
 | Status / stories, chamadas, newsletter/canal | Fora do escopo do atendimento. |
 | Escolher outro número no envio | A credencial já define o número (uma conexão pertence a uma sessão). |
@@ -630,12 +724,16 @@ errado:
 | Editar/apagar mensagem do cliente | Regra do WhatsApp: só as suas. |
 
 Resumindo, o que **dá** para mandar hoje: texto, citação, imagem, vídeo, documento, áudio, **mensagem de
-voz**, localização, cartão de contato, enquete e — em modo experimental — lista e botões. Mais reação,
+voz**, localização, cartão de contato, enquete e — em modo experimental — lista, botões, botões de ação e Pix. Mais reação,
 edição, apagar, "digitando…", "gravando…" e "visto".
 
 ---
 
-## 16. Novidades da 1.3.17 e da 1.3.16
+## 16. Novidades
+
+**1.5.0** — Pix com e sem valor (6.9), botões de abrir link, copiar e ligar (6.10), `choice` com o id do que o
+cliente tocou (seção 5), `reply` valendo também para `interactive`, leitura do voto de enquete por LID e
+Baileys 7.2.2. Nenhuma rota, credencial ou campo foi removido ou renomeado.
 
 **1.3.17** — identidade verde do conector (painel, ícone e logotipo de balão de conversa), documentos de
 direitos, termos de uso, política de privacidade (LGPD) e créditos, e os campos `direitos` e `lib` no

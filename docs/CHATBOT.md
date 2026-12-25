@@ -130,7 +130,7 @@ chegando normalmente para os atendentes: o que muda é só o robô não responde
 | `atraso: 500` | Espera antes de começar (0 a 15000). |
 | `citar: true` | Responde citando a mensagem do cliente. |
 | `estilo` | `texto` (padrão), `botoes` (até 3 opções curtas) ou `lista` (até 10). Botões e listas são **experimentais**: o WhatsApp não garante esse formato fora da API oficial, por isso o texto do nó deve trazer as opções numeradas. |
-| `opcoes` | `{ rotulo, ir?, descricao? }`. O cliente pode responder pelo **número** da opção ou escrevendo o rótulo. |
+| `opcoes` | `{ rotulo, ir?, descricao? }`. O cliente pode responder pelo **número** da opção, escrevendo o rótulo ou tocando nela (botões e lista). `descricao` aparece na linha da lista. |
 | `guardar: "problema"` | Guarda a resposta do cliente com esse nome, para usar como `{{problema}}` depois. |
 
 Variáveis prontas em qualquer texto: `{{nome}}`, `{{telefone}}`, `{{resposta}}` (a última mensagem do cliente)
