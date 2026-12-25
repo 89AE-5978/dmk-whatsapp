@@ -2,8 +2,8 @@
 
 ## 1.5.0 — 15/12/2026 — Pix, botões de ação e Baileys 7.2.2 (em validação)
 
-**Situação: em validação.** Passou nos testes automáticos e no laboratório simulado. Nenhum formato foi conferido
-ainda num celular de verdade; lista, botões, botões de ação e Pix continuam experimentais até lá. Não publicada.
+**Situação: publicada para teste.** Passou nos testes automáticos e no laboratório simulado. Nenhum formato foi conferido
+ainda num celular de verdade; lista, botões, botões de ação e Pix continuam experimentais até lá.
 
 Objetivo: conferir os formatos que já existiam, acrescentar Pix e botões de ação e atualizar a biblioteca.
 
