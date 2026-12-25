@@ -252,6 +252,11 @@ Corpo comum:
 Resposta: `{ "ok": true, "externalId": "ID_DA_MENSAGEM_NO_WHATSAPP" }` — guarde o `externalId` para
 casar com os eventos `delivery`, `reaction`, `revoke` e `edit`.
 
+No primeiro contato, o conector confere o número no WhatsApp com e sem o 9 extra do Brasil (1.4.3). Se a conta existir
+na outra forma, a mensagem vai para ela e a resposta traz também `"peer": "558799990000@s.whatsapp.net"`: use esse
+endereço dali em diante (respostas, `/claim`, `/release`). Número sem WhatsApp volta `400`. Se a consulta não responder,
+vale o número enviado.
+
 Com `interactive` (1.3.21+), a resposta traz também `"interactive": true` quando o WhatsApp **recebeu** a
 mensagem como lista, botões ou Pix, ou `false` quando foi o `text` de reserva. `true` não garante que o
 aparelho do cliente desenhou o cartão: o WhatsApp não avisa isso. Cada item da lista aceita `"description"` (até 72

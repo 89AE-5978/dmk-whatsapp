@@ -32,6 +32,7 @@ Estes quatro arquivos vieram de `dmksolutions/DMK-Prisma`, pasta `sistema/lib`, 
 - Erro definitivo no envio libera o `request_id` em vez de deixá-lo "incerto" para sempre.
 - 1.3.16: `media.voz` (mensagem de voz) repassado ao motor; mimetype com parâmetro (`audio/ogg; codecs=opus`)
   aceito; `voz`, `figurinha` e `segundos` no `media` entregue ao sistema.
+- 1.4.3: opção `resolver` (confere o telefone com e sem o 9 antes do envio) e `peer` na resposta do `/send`.
 
 1.5.0 (o `whatsapp-formatos.js` mudou: levar as mudanças para a cópia do DMK Prisma, que deve ficar igual):
 - `whatsapp-formatos.js`: Pix (`pix`) e botões de ação (`actions`) no envio, `conferirEnvio` com o motivo da recusa,

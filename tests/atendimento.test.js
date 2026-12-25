@@ -276,3 +276,29 @@ test('fila de quem não consulta: rolante em vez de estourar, e evento parado 7 
   s.app.sessoes.manutencao(Date.now() + 8 * 86400000);
   assert.equal(await fila(a), 0, 'evento velho sai mesmo de quem consulta');
 });
+
+// 1.4.3: o número digitado pode não ser o endereço da conta.
+test('primeiro contato confere o número com e sem o 9; quem já escreveu não é consultado', async (t) => {
+  const s = await subir(pasta()); t.after(() => s.app.encerrar());
+  const id = await sessao(s), a = await conexao(s, id, 'Alfa'), b = await conexao(s, id, 'Beta'), m = s.app.sessoes.motor;
+  await eventos(s, a); await eventos(s, b);
+  const enviar = (to, extra = {}) => s.pub('POST', '/send', { to, text: 'oi', request_id: rid(), ...extra }, a.token), para = () => m.enviados.at(-1).to;
+  m.contas = new Set(['558791110001', '5587991110002']); // a primeira conta não usa o 9; a segunda usa
+  const pedido = { request_id: rid() }, r = await enviar('5587991110001', pedido);
+  assert.equal(r.status, 200); assert.equal(para(), '558791110001@s.whatsapp.net'); assert.equal(r.corpo.peer, '558791110001@s.whatsapp.net');
+  const total = m.enviados.length, de_novo = await enviar('5587991110001', pedido);
+  assert.deepEqual([de_novo.corpo.externalId, de_novo.corpo.peer, m.enviados.length], [r.corpo.externalId, r.corpo.peer, total], 'repetir o pedido não envia de novo');
+  assert.equal((await enviar('558791110002')).status, 200); assert.equal(para(), '5587991110002@s.whatsapp.net', 'acrescenta o 9 quando a conta usa');
+  const igual = await enviar('5587991110002'); assert.equal(para(), '5587991110002@s.whatsapp.net'); assert.equal(igual.corpo.peer, undefined, 'sem mudança, sem peer');
+  // Não existe de nenhum jeito: recusa, nada sai e o pedido pode ser repetido depois.
+  const antes = m.enviados.length, nao = await enviar('5587991110009'); assert.equal(nao.status, 400); assert.match(nao.corpo.error, /não tem WhatsApp/); assert.equal(m.enviados.length, antes);
+  // A resposta do cliente cai no atendimento de quem enviou, não como lead novo para todos.
+  await eventos(s, a); await eventos(s, b); await msg(s, id, '558791110001', 'recebi');
+  assert.deepEqual((await eventos(s, a)).filter(([x]) => x === 'message'), [['message', 'recebi']]); assert.deepEqual((await eventos(s, b)).filter(([x]) => x === 'message'), []);
+  // Já escreveu: vale o endereço confirmado, sem consultar, mesmo que a consulta falhe ou negue.
+  const consultas = m.consultas.length; m.contas = new Set(); assert.equal((await enviar('5587991110001')).status, 200); assert.equal(para(), '558791110001@s.whatsapp.net'); assert.equal(m.consultas.length, consultas);
+  // Consulta fora do ar: segue o número recebido. LID nunca é mexido.
+  m.checkNumber = async () => { throw Error('tempo esgotado'); };
+  assert.equal((await enviar('5587991110077')).status, 200); assert.equal(para(), '5587991110077@s.whatsapp.net');
+  assert.equal((await enviar('900000000123@lid')).status, 200); assert.equal(para(), '900000000123@lid');
+});
