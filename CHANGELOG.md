@@ -1,5 +1,12 @@
 # Histórico
 
+## 1.5.1 — 26/12/2026 — Enquete, contato e foto duplicada no recebimento
+
+- Enquete dos formatos novos do WhatsApp aparece com a pergunta e as opções.
+- Cartão de contato com número no formato `item1.TEL` mostra o telefone.
+- A cópia em HD (filha) de uma foto ou vídeo não entra como segunda mensagem.
+- Atualizar pelo painel ou por `instalar/atualizar.sh`. Nada conferido em celular depois da correção.
+
 ## 1.5.0 — 15/12/2026 — Pix, botões de ação e Baileys 7.2.2 (em validação)
 
 **Situação: publicada para teste.** Passou nos testes automáticos e no laboratório simulado. Nenhum formato foi conferido
